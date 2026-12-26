@@ -1,5 +1,5 @@
 import { cigs, dayLabel, days, daysWord, esc, goalName, money, num } from './format.js';
-import { familyIdea, MEDICINES, SLIP_REASONS, tipFor } from './content.js';
+import { familyIdea, MEDICINES, SLIP_REASONS, sloganFor, tipFor } from './content.js';
 import { badge, flame, icon } from './art.js';
 import { priceOn } from './logic.js';
 
@@ -151,7 +151,8 @@ export const cravingScreen = (walking) => `<main class="full night">
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
   passed: (s) => `<main class="full"><div class="middle">${flame('happy', 200)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
-    <p class="pill"><span>وفّرت</span><span class="figure">${money(priceOn(s.plan, s.today) / s.plan.packSize)}</span></p></div>
+    <p class="pill"><span>وفّرت</span><span class="figure">${money(priceOn(s.plan, s.today) / s.plan.packSize)}</span></p>
+    <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,
 
   protected: (s, { day, reason }) => `<main class="full"><div class="middle" style="margin-block:0 28px">${flame('protected', 180)}

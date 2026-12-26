@@ -146,7 +146,8 @@ export function summary(plan, logs, today) {
   return {
     phase: hasQuit ? 'quit' : plan.path === 'gradual' ? 'reducing' : 'countdown',
     daysToQuit: Math.max(0, daysBetween(today, plan.quitDate)),
-    dayNumber: daysBetween(start, today) + 1,
+    // Day of the current phase: on the gradual path it starts over on the quit day.
+    dayNumber: daysBetween(hasQuit ? plan.quitDate : start, today) + 1,
     limit: dailyLimit(plan, today),
     flame,
     clean,
