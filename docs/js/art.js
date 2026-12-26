@@ -18,6 +18,8 @@ const WEAR = {
   glasses: '<path d="M64 147h72" stroke="#10324A" stroke-width="5"/><rect x="66" y="144" width="30" height="20" rx="8" fill="#10324A"/><rect x="104" y="144" width="30" height="20" rx="8" fill="#10324A"/><path d="M73 150l7-3M111 150l7-3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
   bow: '<path d="M100 200L74 188v24zM100 200l26-12v24z" fill="#0B6E8F"/><circle cx="100" cy="200" r="7" fill="#10324A"/>',
   crown: '<path d="M72 128l-6-30 18 13 16-21 16 21 18-13-6 30z" fill="#fff" stroke="#10324A" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="116" r="4" fill="#0B6E8F"/>',
+  flower: '<g transform="translate(140 128)"><circle cx="0" cy="-9" r="7" fill="#F7A8C4"/><circle cx="9" cy="-2" r="7" fill="#F7A8C4"/><circle cx="5" cy="8" r="7" fill="#F7A8C4"/><circle cx="-5" cy="8" r="7" fill="#F7A8C4"/><circle cx="-9" cy="-2" r="7" fill="#F7A8C4"/><circle r="6" fill="#fff"/></g>',
+  wings: '<path d="M30 150C2 120-22 124-26 136c6 2 8 6 6 10-8 0-10 6-6 12 8 0 12 2 12 8 14 4 32 2 44-6zM170 150c28-30 52-26 56-14-6 2-8 6-6 10 8 0 10 6 6 12-8 0-12 2-12 8-14 4-32 2-44-6z" fill="#fff" stroke="#8FD3F4" stroke-width="4" stroke-linejoin="round"/>',
   stars: [[22, 60, 1], [176, 48, 1.2], [188, 96, 0.7], [10, 104, 0.7]].map(([x, y, k]) =>
     `<path transform="translate(${x} ${y}) scale(${k})" d="M0-12L3.5-3.5 12 0 3.5 3.5 0 12-3.5 3.5-12 0-3.5-3.5z" fill="#FFC83D"/>`).join(''),
 };

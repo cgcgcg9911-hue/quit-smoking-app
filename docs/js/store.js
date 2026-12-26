@@ -1,6 +1,7 @@
 // The only file that touches device storage. The mobile app can swap it later.
+import { KINDS, LEVELS, newGame, REWARDS } from './puzzles.js';
+
 const KEY = 'quit-smoking:v1';
-const newGame = () => ({ solved: 0, turn: 0, worn: [] });
 const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], game: newGame() });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -11,8 +12,6 @@ export function isValidState(s) {
   if (!isObject(s) || s.version !== 1 || !isObject(s.logs) || !Array.isArray(s.cravings) || !Array.isArray(s.slips)) return false;
   if (!Object.entries(s.logs).every(([day, l]) =>
     isDay(day) && isObject(l) && Number.isInteger(l.cigs) && l.cigs >= 0 && typeof l.done === 'boolean')) return false;
-  const g = s.game;
-  if (g !== undefined && !(isObject(g) && [g.solved, g.turn].every((n) => Number.isInteger(n) && n >= 0) && Array.isArray(g.worn))) return false;
   const p = s.plan;
   return p === null || (isObject(p)
     && ['abrupt', 'gradual'].includes(p.path)
@@ -24,8 +23,24 @@ export function isValidState(s) {
     && (p.idea.type !== 'item' || (typeof p.idea.name === 'string' && isAmount(p.idea.price))));
 }
 
-/** Saves and backups from before the puzzle game have no game part. */
-export const upgrade = (state) => ({ ...state, game: state.game ?? newGame() });
+/**
+ * Fills in the game part, which older saves and backups lack. Anything odd in it goes back to
+ * its start value, so a damaged game never costs the user their days.
+ */
+export function upgrade(state) {
+  const old = isObject(state.game) ? state.game : {};
+  const whole = (v, max = Infinity) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
+  const list = (v, ok) => (Array.isArray(v) ? v.filter(ok) : []);
+  return {
+    ...state,
+    game: {
+      sparks: whole(old.sparks ?? old.solved), // "solved" was the first name of this number
+      level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),
+      worn: list(old.worn, (id) => REWARDS.some((r) => r.id === id)),
+      seen: list(old.seen, Number.isInteger), recent: list(old.recent, (k) => KINDS.includes(k)),
+    },
+  };
+}
 
 export function load() {
   try {

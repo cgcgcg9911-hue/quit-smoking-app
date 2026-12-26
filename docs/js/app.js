@@ -5,7 +5,7 @@ import { dayLabel, esc, parseNumber } from './format.js';
 import { URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
 import { gameScreen, MOVES, newPlay } from './game.js';
-import { earnedRewards } from './puzzles.js';
+import { countSkipped, countSolved, earnedRewards, nextPuzzle } from './puzzles.js';
 import * as screens from './screens.js';
 
 const root = document.getElementById('app');
@@ -83,7 +83,7 @@ function showMoment(next) {
 
 function renderCraving() {
   if (craving === 'game') {
-    play ??= newPlay(state.game.turn);
+    if (!play) newPuzzle();
     root.innerHTML = gameScreen(play, state.game);
     return;
   }
@@ -213,8 +213,8 @@ function showCraving(kind) {
   window.scrollTo(0, 0);
 }
 
-function nextTurn() {
-  state.game.turn += 1;
+function newPuzzle() {
+  play = newPlay(nextPuzzle(state.game));
   persist();
 }
 
@@ -223,11 +223,12 @@ function playMove(name, el) {
   const selector = Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('');
   if (MOVES[name](play, el.dataset)) {
     const { game } = state;
-    game.solved += 1;
+    const before = earnedRewards(game.sparks).length;
     play.solved = true;
-    play.reward = earnedRewards(game.solved).find((r) => r.at === game.solved) ?? null;
+    play.levelUp = countSolved(game, play.puzzle, play.hinted);
+    play.reward = earnedRewards(game.sparks)[before] ?? null;
     if (play.reward) game.worn = [...game.worn, play.reward.id];
-    nextTurn();
+    persist();
   }
   render();
   root.querySelector(selector)?.focus({ preventScroll: true });
@@ -300,11 +301,15 @@ const ACTIONS = {
   urgePlay: () => showCraving('game'),
   urgeSmoked() { craving = 'breathe'; smokedNow(); },
   gameNext() {
-    // A skipped puzzle moves on too; a solved one already did.
-    if (!play.solved) nextTurn();
-    play = null;
+    if (!play.solved) countSkipped(state.game);
+    newPuzzle();
     render();
     window.scrollTo(0, 0);
+  },
+  gameLevel(el) {
+    Object.assign(state.game, { level: Number(el.dataset.value), streak: 0, skips: 0 });
+    newPuzzle();
+    render();
   },
   wear(el) {
     const { game } = state;

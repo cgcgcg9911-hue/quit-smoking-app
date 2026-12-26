@@ -109,11 +109,11 @@ export function savingsScreen(s) {
 const badgeList = (list, note = '') => `<ul class="badges">${list.map(({ goal, saved }) =>
   `<li>${badge(goal, 60)}<b class="figure">${goalName(goal)}${note}</b>${saved > 0 ? `<span class="money">وفّرت ${money(saved)}</span>` : ''}</li>`).join('')}</ul>`;
 
-function rewardsPanel({ solved, worn }) {
-  const earned = earnedRewards(solved);
-  const next = nextReward(solved);
+function rewardsPanel({ sparks: total, worn }) {
+  const earned = earnedRewards(total);
+  const next = nextReward(total);
   return `<section class="stack"><h2>مكافآت الألغاز</h2>
-    <p class="soft">عندك ${sparks(solved)}.${next ? ` باقي ${sparks(next.at - solved)} على ${next.name}.` : ''}</p>
+    <p class="soft">عندك ${sparks(total)}.${next ? ` باقي ${sparks(next.at - total)} على ${next.name}.` : ''}</p>
     ${earned.length ? `<p>اختار شنو تلبس شعلتك:</p><div class="chips">${earned.map((r) => chip('wear', r.name, worn.includes(r.id), `data-id="${r.id}"`)).join('')}</div>` : ''}</section>`;
 }
 
@@ -126,7 +126,7 @@ export function goalsScreen(s) {
   <section class="stack"><h2>أوسمتك</h2>
     ${s.badges.length ? badgeList(s.badges) : `<p class="soft">أول وسام بعد يوم واحد ${kindOf(s)}.</p>`}
     ${s.reducingBadges.length ? badgeList(s.reducingBadges, ' ضمن الحد') : ''}</section>
-  ${s.game.solved > 0 ? rewardsPanel(s.game) : ''}
+  ${s.game.sparks > 0 ? rewardsPanel(s.game) : ''}
   <div class="facts"><span>أطول شعلة: ${days(s.flame.longest)}</span><span>أيامك الناجحة: ${num(s.flame.successDays)}</span><span>رغبات عدّيتها: ${num(s.cravingsPassed)}</span></div>`;
 }
 

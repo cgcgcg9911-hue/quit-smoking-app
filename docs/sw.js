@@ -1,6 +1,6 @@
 // Newest version when online, last saved version when offline.
 const PREFIX = 'quit-smoking-';
-const CACHE = `${PREFIX}2`;
+const CACHE = `${PREFIX}3`;
 const FILES = [
   './', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css',
   'js/app.js', 'js/art.js', 'js/content.js', 'js/dates.js', 'js/format.js', 'js/game.js',

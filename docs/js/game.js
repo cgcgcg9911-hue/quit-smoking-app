@@ -1,57 +1,141 @@
 import { flame, icon } from './art.js';
 import { sparks } from './format.js';
-import { makePuzzle, nextReward, REWARDS } from './puzzles.js';
+import { blow, LEVELS, nextReward, REWARDS, touching } from './puzzles.js';
 
-const SHAPES = {
-  moon: '<path d="M27 6a15 15 0 100 28A17 17 0 0127 6z"/>',
-  leaf: '<path d="M20 4C32 14 32 26 20 36 8 26 8 14 20 4z"/><path d="M20 14v22" stroke="#0D2B40" stroke-width="3"/><circle cx="20" cy="9" r="3" fill="#0D2B40"/>',
-  clock: '<circle cx="20" cy="20" r="16"/><path d="M20 20V8M20 20h7" stroke="#0D2B40" stroke-width="4" stroke-linecap="round"/>',
+const COLOR = { gold: '#FFC83D', sky: '#8FD3F4', pink: '#F7A8C4' };
+const DRAW = {
+  moon: 'M13 3a9 9 0 100 14A11 11 0 0113 3z',
+  leaf: 'M10 1c6 5 7 10 1 15v3H9v-3C3 11 4 6 10 1z',
+  flag: 'M4 2h2l11 4.5L6 11v8H4z',
+  fish: 'M2 10c4-7 9-6 12-1l4-4v10l-4-4c-3 5-8 6-12-1z',
+};
+const TURN_NAMES = { right: 'ربع لفة ويا عقرب الساعة', left: 'ربع لفة عكس عقرب الساعة', half: 'نص لفة', mirror: 'انعكست بالمراية، يمينها صار يسار' };
+const LETTERS = ['أ', 'ب', 'ج', 'د'];
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+/* ---- Small drawings ---- */
+
+const card = ({ shape, color, count, turn = 0, hollow = false }) => {
+  const width = count === 4 ? 2 : count;
+  return `<svg class="card-art" viewBox="0 0 66 44" aria-hidden="true">${range(count).map((i) => {
+    const x = 33 - width * 10.5 + (i % width) * 21;
+    const y = count === 4 ? 1 + Math.floor(i / 2) * 21 : 12;
+    return `<path transform="translate(${x} ${y}) rotate(${turn * 90} 10 10)" d="${DRAW[shape]}" fill="${hollow ? 'none' : COLOR[color]}" stroke="${COLOR[color]}" stroke-width="2" stroke-linejoin="round"/>`;
+  }).join('')}</svg>`;
+};
+const picture = (size, cells) => `<svg class="picture" viewBox="0 0 ${size * 10} ${size * 10}" aria-hidden="true">${range(size * size).map((c) =>
+  `<rect x="${(c % size) * 10 + 0.7}" y="${Math.floor(c / size) * 10 + 0.7}" width="8.6" height="8.6" rx="2" class="${cells.includes(c) ? 'lit' : 'dim'}"/>`).join('')}</svg>`;
+const ARROWS = { up: 0, right: 90, down: 180, left: 270 };
+const arrow = (dir) => `<svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path transform="rotate(${ARROWS[dir]} 10 10)" d="M10 16V4M5 9l5-5 5 5"/></svg>`;
+
+function roadMap({ size, winds, row, options }) {
+  const at = (n) => 30 + n * 40;
+  const cells = range(size * size).map((c) => {
+    const [x, y] = [at(c % size), at(Math.floor(c / size))];
+    const wind = winds[c] && `<path class="wind" d="${winds[c] === '/' ? `M${x + 9} ${y + 31}L${x + 31} ${y + 9}` : `M${x + 9} ${y + 9}L${x + 31} ${y + 31}`}"/>`;
+    return `<rect class="dim" x="${x + 1}" y="${y + 1}" width="38" height="38" rx="7"/>${wind || ''}`;
+  }).join('');
+  const mark = ([r, c], text, kind) => {
+    const place = (n) => (n < 0 ? 15 : n >= size ? at(size) + 15 : at(n) + 20);
+    return `<circle class="${kind}" cx="${place(c)}" cy="${place(r)}" r="13"/><text x="${place(c)}" y="${place(r) + 5}">${text}</text>`;
+  };
+  const side = size * 40 + 60;
+  return `<svg class="road" viewBox="0 0 ${side} ${side}" role="img" aria-label="لوحة طريق الشرارة">${cells}
+    ${options.map((o, i) => mark(o, LETTERS[i], 'exit')).join('')}
+    <circle class="spark" cx="${at(size) + 15}" cy="${at(row) + 20}" r="13"/><path class="go" d="M${at(size) + 21} ${at(row) + 20}h-12m5-5l-5 5 5 5"/></svg>`;
+}
+
+const answers = ({ puzzle, wrong }, draw) => `<div class="answers ${puzzle.kind}">${puzzle.options.map((o, i) =>
+  `<button data-act="gameTry" data-value="${i}" aria-label="جواب ${LETTERS[i]}"${wrong.includes(i) ? ' disabled' : ''}>${draw(o, i)}</button>`).join('')}</div>`;
+const board = (size, draw) => `<div class="grid" style="--n:${size}">${range(size * size).map(draw).join('')}</div>`;
+const cell = (act, i, { on, off, look = '', inside = '', label = '' }) =>
+  `<button data-act="${act}" data-value="${i}" class="${on ? 'lit ' : ''}${look}" aria-label="مربع ${i + 1}${label}"${off ? ' disabled' : ''}>${inside}</button>`;
+
+/* ---- What each kind of puzzle says and shows ---- */
+
+const VIEWS = {
+  taste: {
+    title: 'ذوق الشعلة', text: () => 'لاحظ شنو يعجبها وشنو ما يعجبها. أي بطاقة راح تعجبها؟',
+    draw: (play) => `<div class="clues"><b>تعجبها</b>${play.puzzle.liked.map(card).join('')}<b>ما تعجبها</b>${play.puzzle.disliked.map(card).join('')}</div>${answers(play, card)}`,
+  },
+  layers: {
+    title: 'طبقات الضوء', text: () => 'حط الصور فوق بعض. كل ضوين يوكعون بنفس المربع يطفون. شنو يبقى؟',
+    draw: (play) => `<div class="sheets">${play.puzzle.sheets.map((s) => picture(play.puzzle.size, s)).join('<span>+</span>')}</div>${answers(play, (o) => picture(play.puzzle.size, o))}`,
+  },
+  turning: {
+    title: 'اللوحة الدوّارة', text: ({ moves }) => `اللوحة ${moves[0] === 'mirror' ? '' : 'لفّت '}${moves.map((m) => TURN_NAMES[m]).join('، وبعدين ')}. شلون صارت؟`,
+    draw: (play) => `<div class="sheets">${picture(play.puzzle.size, play.puzzle.cells)}</div>${answers(play, (o) => picture(play.puzzle.size, o))}`,
+  },
+  machines: {
+    title: 'مكائن الأشكال', text: ({ examples }) => (examples.length === 1
+      ? 'شوف شنو تسوي الماكنة. شنو يطلع منها هالمرة؟' : 'شوف شنو تسوي كل ماكنة. شنو يطلع إذا مر عليهن بالترتيب؟'),
+    draw: (play) => `<div class="pipes">${play.puzzle.examples.map((pairs, i) => `<div><b>${i + 1}</b>${pairs.map(([a, b]) =>
+      `<span class="pair">${card(a)}<i>←</i>${card(b)}</span>`).join('')}</div>`).join('')}
+      <div class="ask">${card(play.puzzle.input)}${play.puzzle.examples.map((_, i) => `<i>←</i><b>${i + 1}</b>`).join('')}<i>←</i><b>؟</b></div></div>${answers(play, card)}`,
+  },
+  road: {
+    title: 'طريق الشرارة', text: () => 'الشرارة تمشي عدل، وكل حاجز مايل يغير اتجاهها. من وين تطلع؟',
+    draw: (play) => `${roadMap(play.puzzle)}${answers(play, (_, i) => LETTERS[i])}`,
+  },
+  sky: {
+    title: 'صفّي السما', text: () => 'كل ضغطة تقلب المربع والجار اللي يأشر عليه السهم. خلي السما بدون غيوم.',
+    draw: ({ puzzle, clouds, tip }) => board(puzzle.size, (i) => cell('gameBlow', i, {
+      on: clouds.includes(i), look: tip === i ? 'tip' : '', label: clouds.includes(i) ? '، غيمة' : '، صافي',
+      inside: `${clouds.includes(i) ? '<svg class="cloud" viewBox="0 0 24 16" aria-hidden="true"><path d="M6 15a5 5 0 010-10 7 7 0 0113 2 4 4 0 010 8z"/></svg>' : ''}${arrow(puzzle.arrows[i])}`,
+    })),
+  },
+  walk: {
+    title: 'مشوار الشعلة', text: () => 'مشّي الشعلة على كل المربعات، وكل مربع مرة وحدة بس. حتى ترجع، اضغط على مربع قبله.',
+    draw: ({ puzzle, path }) => board(puzzle.size, (i) => {
+      const step = path.indexOf(i);
+      return puzzle.open.includes(i)
+        ? cell('gameStep', i, { on: step >= 0, inside: step === path.length - 1 ? flame('calm', 34) : step >= 0 ? step + 1 : '', label: step >= 0 ? `، خطوة ${step + 1}` : '' })
+        : '<span class="gap"></span>';
+    }),
+  },
+  memory: {
+    title: 'ذاكرة تلف', text: ({ moves }, { hidden }) => (!hidden ? 'احفظ أماكن المربعات المضوية.'
+      : moves.length ? `اللوحة لفّت ${TURN_NAMES[moves[0]]}، والنقطة لفّت وياها. وين صارت المربعات؟` : 'وين چانت المربعات؟'),
+    draw: ({ puzzle, hidden, found, wrong }) => board(puzzle.size, (i) => {
+      const on = (hidden ? found : puzzle.cells).includes(i);
+      return cell('gameFind', i, { on, off: !hidden || on || wrong.includes(i), label: on ? '، مضوي' : '',
+        inside: i === (hidden ? puzzle.corner : 0) ? '<span class="dot"></span>' : '' });
+    }) + (hidden ? '' : '<button class="btn gold" data-act="gameHide">حفظتها</button>'),
+  },
 };
 
 /** play holds what the user did on the current puzzle; it is not saved. */
-export const newPlay = (turn) => ({
-  puzzle: makePuzzle(turn), note: '', hinted: false, solved: false,
-  wrong: [], placed: [], found: [], hidden: false, reward: null,
+export const newPlay = (puzzle) => ({
+  puzzle, note: '', hinted: false, solved: false, reward: null, levelUp: false,
+  wrong: [], found: [], hidden: false, tip: null,
+  clouds: puzzle.clouds, left: puzzle.kind === 'sky' ? puzzle.answer : null,
+  path: puzzle.kind === 'walk' ? [puzzle.start] : null,
 });
 
-const options = ({ puzzle, wrong }) => `<div class="answers">${puzzle.options.map((o) =>
-  `<button data-act="gameTry" data-value="${o}"${wrong.includes(o) ? ' disabled' : ''}>${o}</button>`).join('')}</div>`;
-
-const BOARDS = {
-  riddle: options,
-  numbers: (play) => `<ol class="row">${play.puzzle.row.map((n) => `<li>${n}</li>`).join('')}<li class="blank">؟</li></ol>${options(play)}`,
-  letters: ({ puzzle, placed }) => `<div class="slots">${puzzle.tiles.map((_, i) =>
-    `<button data-act="gameLetter" data-slot="${i}"${placed[i] === undefined ? ' disabled aria-label="فارغ"' : ''}>${puzzle.tiles[placed[i]] ?? ''}</button>`).join('')}</div>
-    <div class="slots tiles">${puzzle.tiles.map((t, i) =>
-    `<button data-act="gameLetter" data-tile="${i}"${placed.includes(i) ? ' disabled' : ''}>${t}</button>`).join('')}</div>`,
-  odd: ({ puzzle, wrong }) => `<div class="grid">${Array.from({ length: 16 }, (_, i) =>
-    `<button data-act="gameTry" data-value="${i}" aria-label="شكل ${i + 1}"${wrong.includes(String(i)) ? ' disabled' : ''}><svg viewBox="0 0 40 40" style="transform:rotate(${i === puzzle.answer ? puzzle.oddTurn : puzzle.turn}deg)">${SHAPES[puzzle.shape]}</svg></button>`).join('')}</div>`,
-  memory: ({ puzzle, hidden, found, wrong }) => `<div class="grid">${Array.from({ length: 16 }, (_, i) => {
-    const on = hidden ? found.includes(i) : puzzle.cells.includes(i);
-    return `<button data-act="gameCell" data-value="${i}" class="${on ? 'lit' : ''}" aria-label="مربع ${i + 1}${on ? '، أصفر' : ''}"${!hidden || on || wrong.includes(i) ? ' disabled' : ''}></button>`;
-  }).join('')}</div>${hidden ? '' : '<button class="btn gold" data-act="gameHide">حفظتها</button>'}`,
-};
-
 function solvedView(play, game) {
-  const next = nextReward(game.solved);
-  const from = REWARDS.filter((r) => r.at <= game.solved).pop()?.at ?? 0;
+  const next = nextReward(game.sparks);
+  const from = REWARDS.filter((r) => r.at <= game.sparks).pop()?.at ?? 0;
   return `<div class="solved">${flame('happy', 130, 1, game.worn)}
     <h1>${play.reward ? `شعلتك ربحت ${play.reward.name}!` : 'حلّيتها!'}</h1>
-    <p>ربحت شرارة. صار عندك ${sparks(game.solved)}.</p>
-    ${next ? `<div class="track" role="img" aria-label="${game.solved} من ${next.at}"><i style="width:${((game.solved - from) / (next.at - from)) * 100}%"></i></div>
-      <p>باقي ${sparks(next.at - game.solved)} على ${next.name}</p>` : ''}
+    <p>ربحت ${sparks(play.puzzle.level + 1)}.${play.levelUp ? ` وصعدت لمستوى ${LEVELS[game.level]}.` : ''}</p>
+    ${next ? `<div class="track" role="img" aria-label="${game.sparks} من ${next.at}"><i style="width:${((game.sparks - from) / (next.at - from)) * 100}%"></i></div>
+      <p>باقي ${sparks(next.at - game.sparks)} على ${next.name}</p>` : ''}
     <h2>شلون الرغبة هسه؟</h2></div>`;
 }
 
 export function gameScreen(play, game) {
   const { puzzle } = play;
-  return `<main class="full night game">
+  const view = VIEWS[puzzle.kind];
+  const canHint = puzzle.options || puzzle.kind === 'memory' ? !play.hinted && (puzzle.kind !== 'memory' || play.hidden) : true;
+  return `<main class="full night game" style="--tint:${puzzle.tint}">
     <div class="head"><a class="icon-btn" href="#home" aria-label="إغلاق">${icon('close')}</a>
-      <span class="clock">${sparks(game.solved)}</span></div>
-    ${play.solved ? solvedView(play, game) : `<div class="play"><h1>${puzzle.title}</h1>${puzzle.text ? `<p>${puzzle.text}</p>` : ''}
-      ${BOARDS[puzzle.kind](play)}
+      <div class="levels" role="group" aria-label="الصعوبة">${LEVELS.map((name, i) =>
+        `<button data-act="gameLevel" data-value="${i}" aria-pressed="${i === game.level}">${name}</button>`).join('')}</div>
+      <span class="clock">${sparks(game.sparks)}</span></div>
+    ${play.solved ? solvedView(play, game) : `<div class="play"><h1>${view.title}</h1><p class="ask-text">${view.text(puzzle, play)}</p>
+      ${view.draw(play)}
       <p class="note" role="status">${play.note}</p>
-      <div class="tools">${play.hinted || (puzzle.kind === 'memory' && !play.hidden) ? '' : '<button data-act="gameHint">تلميح</button>'}<button data-act="gameNext">غيّر اللغز</button></div></div>`}
+      <div class="tools">${canHint ? '<button data-act="gameHint">تلميح</button>' : ''}<button data-act="gameNext">غيّر اللغز</button></div></div>`}
     <div class="foot">${play.solved ? '<button class="btn gold" data-act="gameNext">لغز ثاني</button>' : ''}
       <button class="btn white" data-act="urgePassed">مرّت الرغبة</button>
       <div class="links two"><button class="btn plain" data-act="urgeBreathe">أرجع للتنفس</button>
@@ -59,70 +143,66 @@ export function gameScreen(play, game) {
 }
 
 const WRONG = 'مو هاي. جرب غيرها، ماكو خسارة.';
+const walked = (play) => play.path.length === play.puzzle.open.length;
 
 /** Each move changes play and returns true when the puzzle is solved. */
 export const MOVES = {
   gameTry(play, { value }) {
-    if (value === String(play.puzzle.answer)) return true;
-    play.wrong.push(value);
+    if (Number(value) === play.puzzle.answer) return true;
+    play.wrong.push(Number(value));
     play.note = WRONG;
     return false;
   },
-  gameLetter(play, { tile, slot }) {
-    const { tiles, answer } = play.puzzle;
+  gameBlow(play, { value }) {
+    const i = Number(value);
+    play.clouds = blow(play.puzzle, play.clouds, i);
+    // Pressing a square twice cancels out, so what is left to press flips each time.
+    play.left = play.left.includes(i) ? play.left.filter((x) => x !== i) : [...play.left, i];
+    play.tip = null;
     play.note = '';
-    if (slot !== undefined) play.placed[slot] = undefined;
-    else {
-      const free = tiles.findIndex((_, i) => play.placed[i] === undefined);
-      play.placed[free] = Number(tile);
-    }
-    if (!tiles.every((_, i) => play.placed[i] !== undefined)) return false;
-    if (play.placed.map((i) => tiles[i]).join('') === answer) return true;
-    play.note = 'قربت. اضغط على حرف فوق حتى ترجعه.';
-    return false;
+    return play.clouds.length === 0;
+  },
+  gameStep(play, { value }) {
+    const { path, puzzle } = play;
+    const i = Number(value);
+    play.note = '';
+    if (path.includes(i)) play.path = path.slice(0, path.indexOf(i) + 1);
+    else if (touching(puzzle.size, path.at(-1), i)) play.path = [...path, i];
+    else play.note = 'الشعلة تمشي للمربع اللي بصفها بس.';
+    const stuck = !puzzle.open.some((c) => !play.path.includes(c) && touching(puzzle.size, play.path.at(-1), c));
+    if (stuck && !walked(play)) play.note = 'انسد الطريق. ارجع كم خطوة وجرب غير طريق.';
+    return walked(play);
   },
   gameHide(play) {
     play.hidden = true;
-    play.note = `وين چانت؟ اختار ${play.puzzle.cells.length} مربعات.`;
     return false;
   },
-  gameCell(play, { value }) {
-    const cell = Number(value);
-    const { cells } = play.puzzle;
-    if (cells.includes(cell)) {
-      play.found.push(cell);
-      play.note = '';
-      return play.found.length === cells.length;
-    }
-    play.wrong.push(cell);
-    play.note = WRONG;
-    return false;
+  gameFind(play, { value }) {
+    const i = Number(value);
+    const right = play.puzzle.answer.includes(i);
+    (right ? play.found : play.wrong).push(i);
+    play.note = right ? '' : WRONG;
+    return play.found.length === play.puzzle.answer.length;
   },
   gameHint(play) {
-    const { kind, options: all, answer, hint, tiles, cells } = play.puzzle;
+    const { kind, options, answer } = play.puzzle;
     play.hinted = true;
-    if (kind === 'numbers') play.note = hint;
-    if (kind === 'riddle') {
-      play.wrong = all.filter((o) => o !== answer).slice(0, 2);
+    if (options) {
+      play.wrong = options.map((_, i) => i).filter((i) => i !== answer).slice(0, 2);
       play.note = 'شلنا جوابين غلط.';
-    }
-    if (kind === 'letters') {
-      play.placed = [];
-      [...answer].slice(0, 2).forEach((letter) => {
-        play.placed.push(tiles.findIndex((t, i) => t === letter && !play.placed.includes(i)));
-      });
-      play.note = 'هاي أول حرفين.';
-    }
-    if (kind === 'odd') {
-      const row = Math.floor(answer / 4);
-      play.wrong = Array.from({ length: 16 }, (_, i) => i).filter((i) => Math.floor(i / 4) !== row).map(String);
-      play.note = `بالصف رقم ${row + 1}.`;
-    }
-    if (kind === 'memory') {
-      const left = cells.filter((c) => !play.found.includes(c));
-      play.found.push(left[0]);
+    } else if (kind === 'sky') {
+      [play.tip] = play.left;
+      play.note = 'اضغط على المربع المؤشر.';
+    } else if (kind === 'walk') {
+      let good = 0;
+      while (good < play.path.length && play.path[good] === answer[good]) good += 1;
+      play.path = answer.slice(0, good + 1);
+      play.note = good < 2 ? 'هاي الخطوة الأولى.' : 'هاي خطوة على الطريق الصحيح.';
+      return walked(play);
+    } else {
+      play.found.push(answer.find((c) => !play.found.includes(c)));
       play.note = 'هذا واحد منها.';
-      return left.length === 1;
+      return play.found.length === answer.length;
     }
     return false;
   },
