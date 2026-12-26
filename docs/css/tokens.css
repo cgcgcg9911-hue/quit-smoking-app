@@ -1,0 +1,28 @@
+/* The whole look is set here, with the values from the Figma file.
+   The flame drawings are in img/, one file for each mood. */
+@font-face { font-family: 'Baloo Bhaijaan 2'; font-weight: 400 800; font-display: swap; src: url(../fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: 'Baloo Bhaijaan 2'; font-weight: 400 800; font-display: swap; src: url(../fonts/baloo-bhaijaan-2-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+@font-face { font-family: Vazirmatn; font-weight: 100 900; font-display: swap; src: url(../fonts/vazirmatn-arabic-wght-normal.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Vazirmatn; font-weight: 100 900; font-display: swap; src: url(../fonts/vazirmatn-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+:root {
+  --bg: #E6F1F5;
+  --surface: #FFFFFF;
+  --ink: #10324A;
+  --ink-soft: #4A6575;
+  --primary: #0B6E8F;
+  --primary-soft: #CDE6EF;
+  --flame: #FF7A1F;       /* flame, days and badges only */
+  --flame-soft: #FFC83D;
+  --money: #157A4F;       /* money only */
+  --money-soft: #D3F0E0;
+  --night: #0D2B40;
+
+  --display: 'Baloo Bhaijaan 2', system-ui, sans-serif;
+  --text: Vazirmatn, system-ui, sans-serif;
+
+  --radius-button: 20px;
+  --radius-urge: 28px;
+  --radius-card: 24px;
+  --radius-counter: 32px;
+  --edge: 24px;
+}

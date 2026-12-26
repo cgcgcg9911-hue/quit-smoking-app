@@ -1,0 +1,286 @@
+import { addDays, toDay } from './dates.js';
+import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary } from './logic.js';
+import { clear, isValidState, load, save } from './store.js';
+import { dayLabel, esc, parseNumber } from './format.js';
+import { URGE_STEPS, WALK_STEPS } from './content.js';
+import { counter, handleCounter, startOnboarding } from './onboarding.js';
+import * as screens from './screens.js';
+
+const root = document.getElementById('app');
+const dialog = document.getElementById('dialog');
+const toastBox = document.getElementById('toast');
+const PAGES = {
+  home: screens.homeScreen, savings: screens.savingsScreen, goals: screens.goalsScreen,
+  more: screens.moreScreen, medicine: screens.medicineScreen,
+};
+const BREATHE_SECONDS = 60;
+const WALK_SECONDS = 300;
+
+let state = load();
+let shownDay = toDay();
+let moment = null; // { type, ... }: a full screen shown on top of the current page
+let walking = false;
+let cravingTimer;
+let toastTimer;
+
+const route = () => location.hash.slice(1) || 'home';
+const goHome = () => history.replaceState(null, '', '#home');
+
+function view() {
+  const today = toDay();
+  const s = summary(state.plan, state.logs, today);
+  return {
+    ...s,
+    counted: s.clean ?? s.flame,
+    plan: state.plan, today, hour: new Date().getHours(),
+    limitOn: (day) => dailyLimit(state.plan, day),
+    savedOn: (day) => savedOn(state.plan, state.logs, day),
+    cravingsPassed: state.cravings.filter((c) => c.result === 'passed').length,
+  };
+}
+
+function toast(text) {
+  toastBox.textContent = text;
+  toastBox.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastBox.classList.remove('show'), 4500);
+}
+
+function persist() {
+  if (!save(state)) toast('المتصفح ما قبل يحفظ. اطلع من التصفح الخاص وجرب مرة ثانية.');
+}
+
+function render() {
+  clearInterval(cravingTimer);
+  shownDay = toDay();
+  if (!state.plan) {
+    startOnboarding(root, shownDay, (plan) => {
+      state.plan = plan;
+      persist();
+      navigator.storage?.persist?.();
+      goHome();
+      render();
+      window.scrollTo(0, 0);
+    });
+  } else if (moment) {
+    root.innerHTML = screens.MOMENTS[moment.type](view(), moment);
+  } else if (route() === 'craving') {
+    renderCraving();
+  } else {
+    const page = PAGES[route()] ? route() : 'home';
+    root.innerHTML = `<main class="page${page === 'home' ? ' has-urge' : ''}">${PAGES[page](view())}</main>${screens.dock(page)}`;
+  }
+}
+
+function showMoment(next) {
+  moment = next;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function renderCraving() {
+  root.innerHTML = screens.cravingScreen(walking);
+  const [clock, lead, say] = ['clock', 'lead', 'say'].map((n) => root.querySelector(`[data-${n}]`));
+  const steps = walking ? WALK_STEPS : URGE_STEPS;
+  const total = walking ? WALK_SECONDS : BREATHE_SECONDS;
+  const started = Date.now();
+  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const tick = () => {
+    const t = Math.floor((Date.now() - started) / 1000);
+    const left = Math.max(0, total - t);
+    set(clock, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    if (left === 0) {
+      set(lead, 'شلون الرغبة هسه؟');
+      set(say, walking ? 'إذا بعدها موجودة، كمّل مشي أو ارجع للتنفس.' : 'إذا بعدها موجودة، كمّل تنفس أو اتمشى شوية.');
+      return;
+    }
+    set(lead, walking ? 'امشي 5 دقايق' : t % 8 < 4 ? 'خذ نفس' : 'طلّعه على كيفك');
+    set(say, steps[Math.floor(t / 16) % steps.length]);
+  };
+  tick();
+  cravingTimer = setInterval(tick, 200);
+}
+
+/** onSubmit returns an error text to keep the dialog open. */
+function openDialog(html, button, onSubmit) {
+  dialog.innerHTML = `<form class="stack" novalidate>${html}<p class="error" role="alert"></p>
+    <button class="btn">${button}</button><button type="button" class="btn plain" data-close>إلغاء</button></form>`;
+  dialog.firstChild.onsubmit = (event) => {
+    event.preventDefault();
+    const error = onSubmit(new FormData(event.target));
+    if (error) dialog.querySelector('.error').textContent = error;
+    else dialog.close();
+  };
+  dialog.showModal();
+}
+
+/** Every change to a day goes through here, so no badge or slip message is missed. */
+function updateLogs(changes) {
+  const { plan, logs } = state;
+  const before = view().goals.earned;
+  const slipped = Object.keys(changes).find((day) =>
+    dayStatus(plan, logs, day) !== 'slip' && dayStatus(plan, { ...logs, ...changes }, day) === 'slip');
+  Object.assign(logs, changes);
+  persist();
+  const s = view();
+  const goal = s.goals.earned.filter((g) => !before.includes(g)).pop();
+  if (slipped) showMoment({ type: s.flame.frozenDays.includes(slipped) ? 'protected' : 'out', day: slipped });
+  else if (goal) showMoment({ type: 'goal', goal });
+  else render();
+}
+
+function askCount(day) {
+  const limit = dailyLimit(state.plan, day);
+  const count = state.logs[day]?.cigs || Math.max(1, limit);
+  openDialog(`<h2>كم جكارة دخنت ${day === toDay() ? 'اليوم' : dayLabel(day)}؟</h2>${counter('cigs', count, 'جكارة', 1, 0)}`, 'احفظ', (data) => {
+    const n = parseNumber(data.get('cigs'));
+    if (!Number.isInteger(n) || n < 0 || n > 200) return 'اكتب عدد من 0 لحد 200.';
+    updateLogs({ [day]: { cigs: n, done: true } });
+  });
+}
+
+function smokedNow() {
+  state.cravings.push({ at: new Date().toISOString(), result: 'smoked' });
+  goHome();
+  const s = view();
+  if (s.phase === 'countdown') { // before the quit day there is no limit to break
+    persist();
+    render();
+    toast('ماكو مشكلة، يومك الأول بعده جاي.');
+    return;
+  }
+  addOne();
+  if (!moment) toast('انحسبت، وبعدك ضمن حدك.');
+}
+
+/** On the gradual path the day stays open until the user closes it. */
+function addOne() {
+  const s = view();
+  updateLogs({ [s.today]: { cigs: s.todayLog.cigs + 1, done: s.phase === 'quit' } });
+}
+
+function exportData() {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
+  link.download = `quit-smoking-${toDay()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+function importData() {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+  input.onchange = async () => {
+    let data = null;
+    try { data = JSON.parse(await input.files[0].text()); } catch { /* reported just below */ }
+    if (!isValidState(data) || !data.plan) return toast('هذا الملف مو نسخة من التطبيق. اختار ملف نزلته من هنا.');
+    openDialog('<h2>ترجّع هاي النسخة؟</h2><p>راح تاخذ مكان البيانات الموجودة هسه.</p>', 'رجّع النسخة', () => {
+      state = data;
+      persist();
+      render();
+      toast('رجعت بياناتك.');
+    });
+  };
+  input.click();
+}
+
+function chooseIdea(type) {
+  const setIdea = (idea) => { state.plan.idea = idea; persist(); render(); };
+  if (type !== 'item') return setIdea({ type });
+  const old = state.plan.idea;
+  openDialog(`<h2>شنو تريد تشتري؟</h2>
+    <label class="field">اسم السلعة<input name="name" maxlength="60" value="${esc(old.name ?? '')}"></label>
+    <label class="field">سعرها بالدينار<input name="price" inputmode="numeric" value="${esc(old.price ?? '')}"></label>`, 'احفظ', (data) => {
+    const name = data.get('name').trim();
+    const price = parseNumber(data.get('price'));
+    if (!name) return 'اكتب اسم السلعة.';
+    if (!(price > 0)) return 'اكتب السعر رقم أكبر من صفر.';
+    setIdea({ type, name, price });
+  });
+}
+
+const ACTIONS = {
+  clean: (el) => updateLogs({ [el.dataset.day]: { cigs: 0, done: true } }),
+  allClean() {
+    const { pending, limitOn } = view();
+    updateLogs(Object.fromEntries(pending.filter((d) => limitOn(d) === 0).map((d) => [d, { cigs: 0, done: true }])));
+  },
+  count: (el) => askCount(el.dataset.day),
+  addOne,
+  finish() {
+    const s = view();
+    updateLogs({ [s.today]: { cigs: s.todayLog.cigs, done: true } });
+  },
+  quitToday() {
+    // After smoking today, today cannot be the first smoke-free day.
+    const later = view().todayLog.cigs > 0;
+    const when = later ? 'باجر' : 'اليوم';
+    openDialog(`<h2>تبدي الترك من ${when}؟</h2><p>من ${when} هدفك صفر جكاير، وتبدي أيامك بدون تدخين.</p>`, `أبدي من ${when}`, () => {
+      state.plan.quitDate = later ? addDays(toDay(), 1) : toDay();
+      persist();
+      goHome();
+      render();
+    });
+  },
+  editPrice: () => openDialog(`<h2>سعر الباكيت الجديد</h2>${counter('price', priceOn(state.plan, toDay()).toLocaleString('en-US'), 'دينار', 250, 250)}
+    <p class="soft small">ينحسب من اليوم، والأيام اللي فاتت تبقى على سعرها.</p>`, 'احفظ السعر', (data) => {
+    const price = parseNumber(data.get('price'));
+    if (!(price > 0)) return 'اكتب السعر رقم أكبر من صفر.';
+    state.plan.prices = setPrice(state.plan.prices, toDay(), price);
+    persist();
+    render();
+    toast('انحفظ السعر.');
+  }),
+  idea: (el) => chooseIdea(el.dataset.type),
+  export: exportData,
+  import: importData,
+  reset: () => openDialog('<h2>تمسح كل شي؟</h2><p>تروح خطتك وأيامك وتوفيرك، وما ترجع إلا إذا نزلت نسخة.</p>', 'امسح كل شي', () => {
+    state = clear();
+    goHome();
+    render();
+  }),
+  closeMoment: () => showMoment(null),
+  slipReason(el) {
+    const { day } = moment;
+    state.slips = [...state.slips.filter((x) => x.day !== day), { day, reason: el.dataset.reason }];
+    persist();
+    moment = { ...moment, reason: el.dataset.reason };
+    render();
+  },
+  urgePassed() {
+    state.cravings.push({ at: new Date().toISOString(), result: 'passed' });
+    persist();
+    walking = false;
+    goHome();
+    showMoment({ type: 'passed' });
+  },
+  urgeAgain() {
+    // It was not over yet, so do not count it as passed.
+    state.cravings.pop();
+    persist();
+    moment = null;
+    location.hash = '#craving';
+  },
+  urgeSwitch() { walking = !walking; render(); },
+  urgeSmoked() { walking = false; smokedNow(); },
+};
+
+document.addEventListener('click', (event) => {
+  handleCounter(event);
+  if (event.target.closest('[data-close]')) return dialog.close();
+  const el = event.target.closest('[data-act]');
+  if (el) ACTIONS[el.dataset.act](el);
+});
+window.addEventListener('hashchange', () => {
+  if (!state.plan) return;
+  moment = null;
+  if (route() !== 'craving') walking = false;
+  render();
+  window.scrollTo(0, 0);
+});
+// Left open overnight: show the new day when the user comes back.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.plan && !moment && !dialog.open && toDay() !== shownDay && route() !== 'craving') render();
+});
+
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
