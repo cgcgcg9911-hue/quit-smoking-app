@@ -256,7 +256,7 @@ export function nextPuzzle(game, rnd = Math.random) {
 
 export const newGame = () => ({
   sparks: 0, worn: [], level: 0, streak: 0, skips: 0, seen: [], recent: [], solves: {},
-  quiz: { field: 'all', seen: [], total: {}, right: {} },
+  quiz: { field: 'all', seen: {}, total: {}, right: {}, score: {} },
 });
 
 /** Harder puzzles give more. Three in a row without a hint raise the level. Returns true if it rose. */

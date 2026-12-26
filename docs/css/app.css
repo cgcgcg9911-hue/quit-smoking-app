@@ -69,7 +69,7 @@ img, svg { display: block; }
 .kept { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: start; margin-top: 20px; }
 
 /* Pages with the bottom bar */
-.page { padding: max(20px, env(safe-area-inset-top)) var(--edge) calc(112px + env(safe-area-inset-bottom)); display: grid; gap: 24px; position: relative; }
+.page { padding: max(20px, env(safe-area-inset-top)) var(--edge) calc(112px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; position: relative; }
 .page.has-urge { padding-bottom: calc(208px + env(safe-area-inset-bottom)); gap: 20px; }
 .settings-link { position: absolute; inset-block-start: max(12px, env(safe-area-inset-top)); inset-inline-end: 14px; color: var(--ink-soft); }
 .hero { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 180px; padding-top: 18px; }
@@ -108,6 +108,19 @@ img, svg { display: block; }
 .rows > div + div { border-top: 1.5px solid var(--primary-soft); }
 .rows dd { font-weight: 600; text-align: end; }
 
+.bubble { position: relative; margin-top: -4px; padding: 12px 18px; border-radius: 20px; background: var(--surface); }
+.bubble::before { content: ''; position: absolute; top: -9px; inset-inline-start: 25%; border: solid transparent; border-width: 0 10px 10px; border-bottom-color: var(--surface); }
+.target { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.page > .stack > .rail { background: var(--surface); }
+.rail.over i { background: var(--ink); }
+.away details { border-top: 1.5px solid var(--primary-soft); padding-top: 10px; }
+.away summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; cursor: pointer; list-style: none; }
+.away summary::-webkit-details-marker { display: none; }
+.away summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-inline-end: 6px; border: solid var(--primary); border-width: 0 2.5px 2.5px 0; transform: translateY(-3px) rotate(45deg); }
+.away details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.away details > :not(summary) { margin-bottom: 10px; }
+.bullets { display: grid; gap: 6px; list-style: disc; padding-inline-start: 1.25rem; }
+
 .dock { position: fixed; inset: auto 0 0; z-index: 2; max-width: 480px; margin-inline: auto; }
 .urge { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 84px; margin: 0 var(--edge) 16px; border-radius: var(--radius-urge); background: var(--ink); color: #fff; font: 700 1.375rem/1.4 var(--display); text-decoration: none; }
 .urge .icon { width: 32px; height: 32px; color: var(--flame-soft); }
@@ -127,8 +140,14 @@ img, svg { display: block; }
 .quiz li .right { background: #fff; color: var(--ink); font-weight: 600; }
 .quiz li .wrong { border-color: #8FA9B7; }
 .quiz li .other { color: #C9DCE6; background: #14384E; }
-.quiz .why { min-height: 5.25rem; display: grid; align-content: start; }
+.quiz .why { min-height: 3.5rem; display: grid; align-content: start; }
 .quiz .why p { color: #C9DCE6; }
+
+.quiz .term { display: inline; padding: 0 2px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline dotted #8FD3F4 2px; text-underline-offset: 7px; }
+.quiz .term[aria-expanded=true] { color: #8FD3F4; }
+.quiz .meaning { width: 100%; }
+.quiz .meaning p { padding: 10px 18px; border-radius: 18px; background: #14384E; text-align: start; }
+.quiz .meaning b { color: #8FD3F4; }
 
 /* Analysis */
 h3 { margin: 6px 0 0; font: 700 1.125rem/1.5 var(--display); }
@@ -148,6 +167,10 @@ h3 { margin: 6px 0 0; font: 700 1.125rem/1.5 var(--display); }
 .hbars b { font-weight: 600; }
 .rail { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .rail.big { height: 14px; border-radius: 7px; }
+.iq { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.iq .rail { height: 14px; border-radius: 7px; margin-bottom: 4px; }
+.iq li { text-align: center; font-size: .8125rem; color: var(--ink-soft); }
+.iq .now { color: var(--ink); font-weight: 600; }
 .rail i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
 
 /* Craving help */

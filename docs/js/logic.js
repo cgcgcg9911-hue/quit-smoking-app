@@ -2,7 +2,9 @@
 // can be reused as is when the site becomes a mobile app.
 //
 // plan: { path: 'abrupt' | 'gradual', startDate, quitDate, cigsPerDay, packSize,
-//         prices: [{ from, price }] }   (prices sorted by day)
+//         prices: [{ from, price }],    (sorted by day)
+//         schedule?: 'steps', held? }   (gradual plans; without a schedule, the first 12-week table)
+//   held = the days whose step is repeated the next day, see holdSteps.
 // logs: { 'YYYY-MM-DD': { cigs, done } }
 //   done = the user confirmed the day. A day that is not confirmed is never
 //   assumed to be a smoking day or a smoke-free day.
@@ -10,16 +12,56 @@
 import { addDays, daysBetween, eachDay, toDay } from './dates.js';
 
 export const GOALS = [1, 3, 7, 14, 21, 28, 90, 180, 365];
-export const GRADUAL_DAYS = 84;
 
 // Half of the usual amount by week 4, a quarter by week 8, quit after week 12.
 const WEEKLY_SHARE = [0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25];
+
+// The stepped schedule. Down to half evenly over two weeks, then two weeks each at three eighths,
+// a quarter and an eighth of the usual amount. For 40 a day: 20, then 15, 10, 5 and the quit day.
+const STEP_SHARE = [3 / 8, 1 / 4, 1 / 8];
+const STEP_DAYS = 14;
+export const STEPS_DAYS = STEP_DAYS * (STEP_SHARE.length + 1);
+const MOST_HELD = 28; // the quit day moves by this much at most, so there always is one
+
+function stepLimit(usual, position) {
+  const share = position < STEP_DAYS ? 1 - (position + 1) / (STEP_DAYS * 2) : STEP_SHARE[Math.floor(position / STEP_DAYS) - 1] ?? STEP_SHARE.at(-1);
+  return Math.max(1, Math.round(usual * share));
+}
+const stepsEnd = ({ startDate, held }) => addDays(startDate, STEPS_DAYS + held.length);
+
+/** What a new gradual plan needs besides the answers of the user. */
+export const newSteps = (startDate) => ({ schedule: 'steps', held: [], quitDate: addDays(startDate, STEPS_DAYS) });
+
+/**
+ * After two days in a row over the limit, the step of the second day is repeated on the next one
+ * and the quit day moves by a day, so the limit waits for the user. Returns the plan with this
+ * worked out again from the logs. Plans that reached or moved their quit day stay as they are.
+ */
+export function holdSteps(plan, logs, today) {
+  if (plan.schedule !== 'steps' || today >= plan.quitDate || plan.quitDate !== stepsEnd(plan)) return plan;
+  const next = { ...plan, held: [] };
+  let before = false;
+  for (const day of eachDay(plan.startDate, today)) {
+    next.quitDate = stepsEnd(next);
+    const over = day < next.quitDate && dayStatus(next, logs, day) === 'slip';
+    if (over && before && next.held.length < MOST_HELD) next.held.push(day);
+    before = over;
+  }
+  next.quitDate = stepsEnd(next);
+  // Correcting an old day can take back a day that was added, but never makes today the quit day.
+  if (next.quitDate <= today) next.quitDate = addDays(today, 1);
+  return next;
+}
 
 export const trackingStart = (plan) => (plan.path === 'gradual' ? plan.startDate : plan.quitDate);
 
 export function dailyLimit(plan, day) {
   if (day >= plan.quitDate) return 0;
   if (plan.path !== 'gradual') return plan.cigsPerDay;
+  if (plan.schedule === 'steps') {
+    const position = daysBetween(plan.startDate, day) - plan.held.filter((d) => d < day).length;
+    return stepLimit(plan.cigsPerDay, Math.max(0, position));
+  }
   const week = Math.max(0, Math.floor(daysBetween(plan.startDate, day) / 7));
   const share = WEEKLY_SHARE[Math.min(week, WEEKLY_SHARE.length - 1)];
   return Math.max(1, Math.round(plan.cigsPerDay * share));
@@ -47,12 +89,14 @@ export function computeStreak(plan, logs, from, today) {
   let longest = 0;
   let successDays = 0;
   let lastEvent = null;
+  let lastDay = null;
   const frozenDays = [];
   const reachedOn = {}; // streak length -> the first day it was reached
   const used = {};
   for (const day of eachDay(from, today)) {
     const status = dayStatus(plan, logs, day);
     if (status === 'unknown') continue;
+    lastDay = day;
     if (status === 'success') {
       current += 1;
       successDays += 1;
@@ -74,7 +118,7 @@ export function computeStreak(plan, logs, from, today) {
       lastEvent = 'lost';
     }
   }
-  return { current, longest, successDays, frozenDays, reachedOn, lastEvent };
+  return { current, longest, successDays, frozenDays, reachedOn, lastEvent, lastDay };
 }
 
 export function priceOn(plan, day) {
@@ -168,6 +212,9 @@ export function summary(plan, logs, today) {
     // Day of the current phase: on the gradual path it starts over on the quit day.
     dayNumber: daysBetween(hasQuit ? plan.quitDate : start, today) + 1,
     limit: dailyLimit(plan, today),
+    // The first week without smoking, when staying away from smokers matters most.
+    awayWeek: hasQuit && daysBetween(plan.quitDate, today) < 7,
+    quitIsTomorrow: daysBetween(today, plan.quitDate) === 1,
     flame,
     clean,
     goals: goalProgress(counted),

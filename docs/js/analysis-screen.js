@@ -1,5 +1,6 @@
-import { cigs, days, esc, money, num, puzzles, shortDay, sparks, urges } from './format.js';
+import { cigs, days, esc, money, num, points, puzzles, questions, shortDay, sparks, urges } from './format.js';
 import { ENOUGH, top } from './analysis.js';
+import { ENOUGH_ANSWERS, FIELDS, IQ_NAMES } from './quiz.js';
 import { chip } from './screens.js';
 
 const RANGE_NAMES = { week: 'أسبوع', month: 'شهر', all: 'الكل' };
@@ -73,11 +74,28 @@ function savings(a, today) {
     ${columns(a.points, today, { value: (p) => p.saved, text: (p) => money(p.saved), kind: 'cash' })}`);
 }
 
+/** Named levels only: a number here would look like the result of a real IQ test. */
+function knowledge({ knowledge: k }) {
+  if (!k.asked) return section('IQ المعلومات', '<p class="soft">جاوب على المعلومات العامة من زر «أحتاج سيجارة الآن»، ويطلع مستواك هنا.</p>');
+  const steps = IQ_NAMES.map((name, i) => {
+    const part = Math.min(1, Math.max(0, k.share * IQ_NAMES.length - i));
+    return `<li${k.left === 0 && i === k.level ? ' class="now"' : ''}><div class="rail"><i style="width:${k.left ? 0 : part * 100}%"></i></div><span>${name}</span></li>`;
+  }).join('');
+  const all = k.fields.length === Object.keys(FIELDS).length;
+  return section('IQ المعلومات', `<p>${k.left ? `عندك <b class="figure">${points(k.points)}</b>` : `مستواك <b class="figure">${IQ_NAMES[k.level]}</b>، وعندك ${points(k.points)}.`}</p>
+    <ul class="iq"${k.left ? ' aria-hidden="true"' : ''}>${steps}</ul>
+    ${k.left ? waiting(`باقي ${questions(k.left)}`, 'حتى يطلع مستواك.') : ''}
+    ${k.fields.length ? `<h3>${k.fields.length > 1 ? 'من أقوى مجال لأضعف مجال' : 'مجالاتك'}</h3>
+      ${rows(k.fields.map((f) => ({ name: FIELDS[f.id], text: `${num(f.right)} صح من ${num(f.asked)}`, share: f.share })))}` : ''}
+    ${all ? '' : `<p class="soft small">كل مجال يطلع هنا بعد ${questions(ENOUGH_ANSWERS.field)} منه.</p>`}
+    <p class="soft small">يقيس معلوماتك العامة من كل أجوبتك، والسؤال الأصعب وزنه أكثر. مو اختبار ذكاء رسمي.</p>`);
+}
+
 export const analysisScreen = (s) => {
   const a = s.analysis;
   return `<h1>التحليل</h1>
   <div class="chips" role="group" aria-label="الفترة">${Object.entries(RANGE_NAMES).map(([id, name]) => chip('range', name, a.range === id, `data-range="${id}"`)).join('')}</div>
-  ${smoking(a, s.today)}${cravings(a)}${helpers(a)}${reasons(a)}${savings(a, s.today)}
+  ${smoking(a, s.today)}${cravings(a)}${knowledge(a)}${helpers(a)}${reasons(a)}${savings(a, s.today)}
   <section class="card"><h2>الشعلة واللعب</h2><dl class="rows">
     <div><dt>أيامك الناجحة</dt><dd>${a.answered ? `${num(a.success)} من ${num(a.answered)} سجلتها` : 'بعدك ما سجلت يوم'}</dd></div>
     <div><dt>أطول شعلة من بديت</dt><dd>${s.flame.longest ? days(s.flame.longest) : '0'}</dd></div>

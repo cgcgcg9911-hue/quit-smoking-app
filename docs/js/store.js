@@ -1,9 +1,9 @@
 // The only file that touches device storage. The mobile app can swap it later.
-import { FIELDS } from './quiz.js';
+import { FIELDS, newScore } from './quiz.js';
 import { KINDS, LEVELS, newGame, REWARDS } from './puzzles.js';
 
 const KEY = 'quit-smoking:v1';
-const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], game: newGame() });
+const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], tips: [], game: newGame() });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -17,6 +17,7 @@ export function isValidState(s) {
   return p === null || (isObject(p)
     && ['abrupt', 'gradual'].includes(p.path)
     && isDay(p.startDate) && isDay(p.quitDate)
+    && (p.schedule === undefined || (p.schedule === 'steps' && Array.isArray(p.held) && p.held.every(isDay)))
     && isAmount(p.cigsPerDay) && isAmount(p.packSize)
     && Array.isArray(p.prices) && p.prices.length > 0
     && p.prices.every((x) => isObject(x) && isDay(x.from) && isAmount(x.price))
@@ -34,8 +35,16 @@ export function upgrade(state) {
   const perDay = (v) => Object.fromEntries(Object.entries(isObject(v) ? v : {}).filter(([day, n]) => isDay(day) && whole(n)));
   const quiz = isObject(old.quiz) ? old.quiz : {};
   const list = (v, ok) => (Array.isArray(v) ? v.filter(ok) : []);
+  const perField = (v, read) => Object.fromEntries(Object.keys(FIELDS)
+    .filter((id) => isObject(v) && Object.hasOwn(v, id)).map((id) => [id, read(v[id])]));
+  const score = (v) => {
+    const s = isObject(v) ? v : {};
+    const [asked, of] = [whole(s.asked), whole(s.of)];
+    return { ...newScore(), asked, right: whole(s.right, asked), of, won: whole(s.won, of) };
+  };
   return {
     ...state,
+    tips: list(state.tips, Number.isInteger),
     game: {
       sparks: whole(old.sparks ?? old.solved), // "solved" was the first name of this number
       level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),
@@ -44,7 +53,8 @@ export function upgrade(state) {
       solves: perDay(old.solves),
       quiz: {
         field: Object.hasOwn(FIELDS, quiz.field) ? quiz.field : 'all',
-        seen: list(quiz.seen, Number.isInteger), total: perDay(quiz.total), right: perDay(quiz.right),
+        seen: perField(quiz.seen, (v) => list(v, Number.isInteger)), score: perField(quiz.score, score),
+        total: perDay(quiz.total), right: perDay(quiz.right),
       },
     },
   };

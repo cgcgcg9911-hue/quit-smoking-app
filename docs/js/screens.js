@@ -1,5 +1,5 @@
 import { cigs, dayLabel, days, daysWord, esc, goalName, money, num, sparks } from './format.js';
-import { HOBBIES, familyIdea, MEDICINES, SLIP_REASONS, sloganFor, tipFor } from './content.js';
+import { AWAY_IDEAS, AWAY_MESSAGE, familyIdea, HOBBIES, MEDICINES, MEET_IDEAS, SLIP_REASONS, sloganFor } from './content.js';
 import { badge, flame, icon } from './art.js';
 import { priceOn } from './logic.js';
 import { earnedRewards, nextReward } from './puzzles.js';
@@ -27,15 +27,17 @@ function goalPath(current, goal) {
   return `<ul class="path${goal < 7 ? ' short' : ''}" role="img" aria-label="${current} من ${goal}">${dots}</ul>`;
 }
 
+const bubble = ({ tip }) => (tip ? `<p class="bubble">${tip}</p>` : '');
+
 function hero(s) {
   if (s.phase === 'countdown') {
     return `<header class="hero">${flame('calm', 164, 0.75, s.game.worn)}<div><h1 class="huge">${s.daysToQuit === 1 ? 'باجر' : days(s.daysToQuit)}</h1>
-      <p class="soft">${s.daysToQuit === 1 ? 'يومك الأول' : 'وتبدي'}</p></div></header>`;
+      <p class="soft">${s.daysToQuit === 1 ? 'يومك الأول' : 'وتبدي'}</p></div></header>${bubble(s)}`;
   }
   const n = s.counted.current;
   const mood = n === 0 ? 'low' : s.todayStatus === 'slip' ? 'protected' : 'calm';
   return `<header class="hero">${flame(mood, 164, Math.min(1, 0.75 + n / 28), s.game.worn)}
-    <div><h1 class="huge${n === 1 ? ' words' : ''}">${n === 0 ? '0' : days(n)}</h1><p class="soft">${n === 0 ? `${daysWord(3)} ` : ''}${kindOf(s)}</p></div></header>
+    <div><h1 class="huge${n === 1 ? ' words' : ''}">${n === 0 ? '0' : days(n)}</h1><p class="soft">${n === 0 ? `${daysWord(3)} ` : ''}${kindOf(s)}</p></div></header>${bubble(s)}
     ${s.goals.next ? `<div class="stack" style="gap:10px">${goalPath(n, s.goals.next)}
       <p class="centered strong">${s.goals.next === 1 ? 'هدفك الأول يوم واحد بس' : `باقي ${days(s.goals.remaining)} لهدف ${goalName(s.goals.next)}`}</p></div>`
       : '<p class="centered strong">وصلت كل الأهداف</p>'}`;
@@ -53,30 +55,47 @@ function askPastDay(s) {
 function askToday(s) {
   const { cigs: n, done } = s.todayLog;
   if (s.phase === 'countdown') {
-    return `<section class="stack"><p>${tipFor(s.phase, s.daysToQuit, s.hour)}</p>
-      <button class="btn plain" data-act="quitToday">أريد أبدي من اليوم</button></section>`;
+    return '<button class="btn plain" data-act="quitToday">أريد أبدي من اليوم</button>';
   }
-  const after = done && s.savings.average > 0 ? projectionText(s) : tipFor(s.phase, s.dayNumber, s.hour);
+  const after = done && s.savings.average > 0 ? projectionText(s) : '';
   if (s.phase === 'reducing') {
-    return `<section class="stack"><p class="strong">دخنت اليوم ${num(n)} من ${num(s.limit)}</p>
-      <div class="chips">${chip('addOne', 'دخنت وحدة', false)}${done ? chip('count', 'عدّل العدد', false, `data-day="${s.today}"`) : chip('finish', 'اختم اليوم', false)}</div>
-      <p class="soft">${done || n > 0 ? after : 'من يخلص يومك، اختمه حتى تكبر الشعلة وينحسب توفير اليوم كله.'}</p></section>`;
+    return `<section class="stack"><div class="target"><p>هدف اليوم <b class="figure">${cigs(s.limit)}</b></p><p>دخنت <b class="figure">${num(n)}</b></p></div>
+      <div class="rail big${n > s.limit ? ' over' : ''}" role="img" aria-label="دخنت ${num(n)} من ${num(s.limit)}"><i style="width:${Math.min(1, n / s.limit) * 100}%"></i></div>
+      <div class="chips">${chip('addOne', 'دخنت وحدة', false)}${done ? '' : chip('finish', 'اختم اليوم', false)}${done || n > 0 ? chip('count', 'عدّل العدد', false, `data-day="${s.today}"`) : ''}</div>
+      <p class="soft">${done ? after : 'اضغط «دخنت وحدة» ويا كل جكارة، أو اكتب العدد من تختم يومك.'}</p></section>`;
   }
   return `<section class="stack"><p class="strong">شلون يومك لهسه؟</p>
     <div class="chips">${chip('clean', 'ما دخنت', done && n === 0, `data-day="${s.today}"`)}
     ${chip('count', done && n > 0 ? `دخنت ${num(n)}` : 'دخنت', done && n > 0, `data-day="${s.today}"`)}</div>
-    <p class="soft">${after}</p></section>`;
+    ${after && `<p class="soft">${after}</p>`}</section>`;
 }
 
 const projectionText = (s) =>
   `إذا استمريت هيچ، راح توفر ${money(s.savings.month)} بشهر، و${num(s.savings.halfYear)} بستة أشهر، و${num(s.savings.year)} بسنة.`;
+
+const bullets = (list) => `<ul class="bullets">${list.map((text) => `<li>${text}</li>`).join('')}</ul>`;
+
+/** Around the quit day: a week away from smoky company, but not away from friends. */
+function awayCard(s) {
+  if (!s.awayWeek && !s.quitIsTomorrow) return '';
+  const day = s.dayNumber;
+  const top = s.awayWeek
+    ? `<h2>أسبوع بعيد عن الدخان</h2><p>اليوم ${day} من 7. ابتعد عن قعدات المدخنين، مو عن أصدقائك.</p>
+      <ul class="path" role="img" aria-label="اليوم ${day} من 7">${Array.from({ length: 7 }, (_, i) => `<li class="${i < day ? 'on' : ''}">${i + 1 < day ? icon('check') : i + 1}</li>`).join('')}</ul>`
+    : '<h2>باجر يبدي أسبوع بعيد عن الدخان</h2><p>أول 7 أيام لا تكعد ويا أحد يدخن. كول لأصدقائك من اليوم، حتى يعرفون وما يعرضون عليك.</p>';
+  return `<section class="card away">${top}
+    <details><summary>رسالة جاهزة لأصدقائك</summary><p data-message>${AWAY_MESSAGE}</p><button class="chip" data-act="copyMessage">انسخ الرسالة</button></details>
+    <details><summary>شلون تبقى وياهم بدون دخان</summary>${bullets(AWAY_IDEAS)}</details>
+    <details><summary>إذا لازم تلتقي بيهم</summary>${bullets(MEET_IDEAS)}<p class="soft">إذا التقيت بيهم، شعلتك ما تتأثر.</p></details></section>`;
+}
 
 export const homeScreen = (s) => `<a class="icon-btn settings-link" href="#more" aria-label="الإعدادات">${icon('gear')}</a>${hero(s)}
   ${s.phase === 'countdown'
     ? `<section class="saved"><div><p class="small">من تبدي، توفر كل يوم</p><p class="figure">${money(dayCost(s))}</p></div></section>`
     : `<section class="saved"><div><p class="small">وفّرت اليوم</p><p class="figure">${money(s.savings.today)}</p></div>
       <div><p class="small">المجموع</p><p class="figure">${money(s.savings.total)}</p></div></section>`}
-  ${s.pending.length ? askPastDay(s) : askToday(s)}`;
+  ${s.pending.length ? askPastDay(s) : askToday(s)}
+  ${awayCard(s)}`;
 
 function ideaCard(s) {
   const { idea } = s.plan;
@@ -133,6 +152,8 @@ export function goalsScreen(s) {
 export const moreScreen = (s) => `<h1>خطتك</h1>
   <dl class="card rows" style="gap:0">
     <div><dt>طريقة الترك</dt><dd>${s.plan.path === 'gradual' ? 'بالتدريج' : 'مرة وحدة'}</dd></div>
+    ${s.phase === 'reducing' ? `<div><dt>هدف اليوم</dt><dd>${cigs(s.limit)}</dd></div>
+    ${s.nextLimit ? `<div><dt>هدفك من ${dayLabel(s.nextLimit.day)}</dt><dd>${cigs(s.nextLimit.cigs)}</dd></div>` : ''}` : ''}
     <div><dt>يوم الترك</dt><dd>${dayLabel(s.plan.quitDate)}</dd></div>
     <div><dt>تدخينك المعتاد</dt><dd>${cigs(s.plan.cigsPerDay)} باليوم</dd></div>
     <div><dt>سعر الباكيت</dt><dd>${money(priceOn(s.plan, s.today))}</dd></div></dl>
@@ -177,7 +198,7 @@ export const playMenu = ({ sparks: total, worn }) => `<main class="full night">
   <div class="middle">${flame('happy', 120, 1, worn)}<h1>شنو تحب تلعب؟</h1>
     <div class="choices">
       <button data-act="urgePuzzle">${icon('puzzle')}<span><b>ألغاز</b><small>أشكال وتفكير، وكل مرة لغز جديد</small></span></button>
-      <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>اختبر نفسك بتسع مجالات</small></span></button></div></div>
+      <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>آلاف الأسئلة بعشر مجالات</small></span></button></div></div>
   ${cravingFoot(['breathe', 'smoked'])}</main>`;
 
 export function hobbyScreen(id, worn) {
@@ -198,6 +219,8 @@ function passedSavings(s, gained) {
     ${note && `<p class="soft">${note}</p>`}`;
 }
 
+const heldNote = (s, held) => (held ? `<p class="strong">ما ننزل هدفك باجر، يبقى ${cigs(s.limitOn(s.tomorrow))}. ويوم الترك صار ${dayLabel(s.plan.quitDate)}.</p>` : '');
+
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
   passed: (s, { gained, hobby }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${hobby === undefined ? 'عدّيتها!' : `يلا ${HOBBIES[hobby][0]}!`}</h1><p class="soft">${hobby === undefined ? 'هاي جكارة ما دخنتها.' : HOBBIES[hobby][1]}</p>
@@ -205,14 +228,14 @@ export const MOMENTS = {
     <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,
 
-  protected: (s, { day, reason }) => `<main class="full"><div class="middle" style="margin-block:0 28px">${flame('protected', 180)}
+  protected: (s, { day, held, reason }) => `<main class="full"><div class="middle" style="margin-block:0 28px">${flame('protected', 180)}
     <h1>شعلتك محمية على ${days(s.flame.current)}</h1>
-    <p class="soft">زلة وحدة ما تمحي تعبك.${s.savedOn(day) > 0 ? `<br>${day === s.today ? 'اليوم' : 'ذاك اليوم'} وفّرت ${money(s.savedOn(day))}.` : ''}</p></div>
+    <p class="soft">زلة وحدة ما تمحي تعبك.${s.savedOn(day) > 0 ? `<br>${day === s.today ? 'اليوم' : 'ذاك اليوم'} وفّرت ${money(s.savedOn(day))}.` : ''}</p>${heldNote(s, held)}</div>
     <section class="stack"><h2>شنو صار وقتها؟</h2><div class="chips">${SLIP_REASONS.map((r) => chip('slipReason', r, r === reason, `data-reason="${r}"`)).join('')}</div></section>
     <div class="foot"><button class="btn" data-act="closeMoment">نكمل من اليوم</button></div></main>`,
 
-  out: (s) => `<main class="full"><div class="middle">${flame('low', 200)}<h1>زلة وحدة ما تمحي تعبك</h1>
-    <p class="soft">${s.flame.successDays > 0 ? `مجموع أيامك الناجحة ${days(s.flame.successDays)}، نكمل من اليوم؟` : 'زر المساعدة موجود من تجيك الرغبة. نكمل من اليوم؟'}</p>
+  out: (s, { held }) => `<main class="full"><div class="middle">${flame('low', 200)}<h1>زلة وحدة ما تمحي تعبك</h1>
+    <p class="soft">${s.flame.successDays > 0 ? `مجموع أيامك الناجحة ${days(s.flame.successDays)}، نكمل من اليوم؟` : 'زر المساعدة موجود من تجيك الرغبة. نكمل من اليوم؟'}</p>${heldNote(s, held)}
     <div class="kept"><div><p class="small soft">أطول شعلة</p><p class="figure">${days(s.flame.longest)}</p></div>
       <div><p class="small soft">أيامك الناجحة</p><p class="figure">${days(s.flame.successDays)}</p></div>
       <div><p class="small soft">وفّرت</p><p class="figure money">${money(s.savings.total)}</p></div></div></div>

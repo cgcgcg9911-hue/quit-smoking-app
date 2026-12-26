@@ -1,12 +1,14 @@
 import { addDays, toDay } from './dates.js';
-import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary, withPassed } from './logic.js';
+import { dailyLimit, dayStatus, holdSteps, priceOn, savedOn, setPrice, summary, withPassed } from './logic.js';
 import { clear, isValidState, load, save, upgrade } from './store.js';
 import { dayLabel, esc, parseNumber } from './format.js';
-import { HOBBIES, URGE_STEPS, WALK_STEPS } from './content.js';
+import { AWAY_MESSAGE, HOBBIES, URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
-import { gameScreen, MOVES, newPlay, quizScreen } from './game.js';
+import { gameScreen, MOVES, newPlay, quizLoading, quizScreen } from './game.js';
 import { countSkipped, countSolved, earnedRewards, nextPuzzle, shuffle } from './puzzles.js';
-import { countAnswer, nextQuestion } from './quiz.js';
+import { countAnswer, loadField, nextField, nextQuestion } from './quiz.js';
+import { explain } from './glossary.js';
+import { pickTip } from './tips.js';
 import { analyse } from './analysis.js';
 import { analysisScreen } from './analysis-screen.js';
 import * as screens from './screens.js';
@@ -20,6 +22,7 @@ const PAGES = {
 };
 const BREATHE_SECONDS = 60;
 const WALK_SECONDS = 300;
+const NEW_VISIT = 5 * 60 * 1000; // coming back after this long counts as opening the app again
 
 let state = load();
 let shownDay = toDay();
@@ -27,9 +30,12 @@ let moment = null; // { type, ... }: a full screen shown on top of the current p
 let craving = 'breathe'; // breathe | walk | play (the menu) | game | quiz | hobby
 let helper = 'breathe'; // the last thing really used against this craving, for the analysis
 let ask = null; // the question on screen
+let asking = null; // the question being fetched
 let hobbies = []; // hobbies left to suggest, the first one is on screen
 let range = 'week'; // the period on the analysis page
 let play = null; // the puzzle on screen
+let tip = ''; // what the flame says since the app was opened
+let leftAt = Date.now(); // when the app was last put away
 let cravingTimer;
 let toastTimer;
 
@@ -40,11 +46,19 @@ function view() {
   const today = toDay();
   const logs = withPassed(state.logs, state.cravings);
   const s = summary(state.plan, logs, today);
+  const limitOn = (day) => dailyLimit(state.plan, day);
   return {
-    ...s,
+    ...s, tip, limitOn,
+    tomorrow: addDays(today, 1),
+    /** The first coming day with a lower limit, before the quit day. */
+    get nextLimit() {
+      for (let day = addDays(today, 1); day < state.plan.quitDate; day = addDays(day, 1)) {
+        if (limitOn(day) < s.limit) return { day, cigs: limitOn(day) };
+      }
+      return null;
+    },
     counted: s.clean ?? s.flame,
     plan: state.plan, game: state.game, today, hour: new Date().getHours(),
-    limitOn: (day) => dailyLimit(state.plan, day),
     savedOn: (day) => savedOn(state.plan, logs, day),
     get analysis() { return analyse({ ...state, logs }, today, range); },
     cravingsPassed: state.cravings.filter((c) => c.result === 'passed').length,
@@ -62,13 +76,21 @@ function persist() {
   if (!save(state)) toast('المتصفح ما قبل يحفظ. اطلع من التصفح الخاص وجرب مرة ثانية.');
 }
 
+/** The flame says something new each time the app is opened. */
+function newVisit() {
+  const next = pickTip(view(), state.tips);
+  tip = next.text;
+  state.tips = next.seen;
+  persist();
+}
+
 function render() {
   clearInterval(cravingTimer);
   shownDay = toDay();
   if (!state.plan) {
     startOnboarding(root, shownDay, (plan) => {
       state.plan = plan;
-      persist();
+      newVisit();
       navigator.storage?.persist?.();
       goHome();
       render();
@@ -100,8 +122,8 @@ function renderCraving() {
   if (craving === 'play') { root.innerHTML = screens.playMenu(game); return; }
   if (craving === 'hobby') { root.innerHTML = screens.hobbyScreen(hobbies[0], game.worn); return; }
   if (craving === 'quiz') {
-    if (!ask) newQuestion();
-    root.innerHTML = quizScreen(ask, game);
+    root.innerHTML = ask ? quizScreen(ask, game) : quizLoading(game);
+    if (!ask && !asking) newQuestion();
     return;
   }
   const walking = craving === 'walk';
@@ -147,21 +169,27 @@ function updateLogs(changes) {
   const slipped = Object.keys(changes).find((day) =>
     dayStatus(plan, logs, day) !== 'slip' && dayStatus(plan, { ...logs, ...changes }, day) === 'slip');
   Object.assign(logs, changes);
+  const held = plan.held?.length;
+  state.plan = holdSteps(plan, logs, toDay());
+  const waited = state.plan.held?.length > held;
   persist();
   const s = view();
   const goal = s.goals.earned.filter((g) => !before.includes(g)).pop();
-  if (slipped) showMoment({ type: s.flame.frozenDays.includes(slipped) ? 'protected' : 'out', day: slipped });
+  if (slipped) showMoment({ type: s.flame.frozenDays.includes(slipped) ? 'protected' : 'out', day: slipped, held: waited });
   else if (goal) showMoment({ type: 'goal', goal });
   else render();
+  if (waited && !slipped) toast('نعيدلك نفس الهدف باجر، وما ننزله. ماكو عتب.');
 }
 
-function askCount(day) {
-  const limit = dailyLimit(state.plan, day);
-  const count = state.logs[day]?.cigs || Math.max(1, limit);
-  openDialog(`<h2>كم جكارة دخنت ${day === toDay() ? 'اليوم' : dayLabel(day)}؟</h2>${counter('cigs', count, 'جكارة', 1, 0)}`, 'احفظ', (data) => {
+/** close: whether saving also ends the day. A day that was only corrected stays open. */
+function askCount(day, close = true) {
+  const s = view();
+  const count = s.phase === 'reducing' && day === s.today ? s.todayLog.cigs : state.logs[day]?.cigs || Math.max(1, s.limitOn(day));
+  openDialog(`<h2>كم جكارة دخنت ${day === toDay() ? 'اليوم' : dayLabel(day)}؟</h2>${counter('cigs', count, 'جكارة', 1, 0)}
+    <p class="soft">اكتب الرقم الحقيقي. محد يشوفه غيرك، وماكو عتب.</p>`, close && s.phase === 'reducing' && day === s.today ? 'اختم اليوم' : 'احفظ', (data) => {
     const n = parseNumber(data.get('cigs'));
     if (!Number.isInteger(n) || n < 0 || n > 200) return 'اكتب عدد من 0 لحد 200.';
-    updateLogs({ [day]: { cigs: n, done: true } });
+    updateLogs({ [day]: { cigs: n, done: close } });
   });
 }
 
@@ -252,9 +280,24 @@ function newPuzzle() {
   persist();
 }
 
-function newQuestion() {
-  ask = { question: nextQuestion(state.game), picked: null, reward: null };
+/** The questions of a field are fetched the first time it comes up, so this ends later than it starts. */
+async function newQuestion() {
+  const { game } = state;
+  const mine = asking = {};
+  let field = nextField(game);
+  try {
+    await loadField(field);
+  } catch {
+    field = 'math'; // these are made on the device
+    toast('هذا المجال يحتاج إنترنت أول مرة. خذ سؤال رياضيات لهسه.');
+  }
+  if (asking !== mine) return; // another question was asked for meanwhile
+  asking = null;
+  if (state.game !== game) return;
+  const question = nextQuestion(game, field);
+  ask = { question, parts: explain(question), term: null, picked: null, reward: null };
   persist();
+  if (route() === 'craving' && craving === 'quiz' && !moment) render();
 }
 
 /** Runs something that can add sparks, and returns the outfit it unlocked, if any. */
@@ -285,11 +328,20 @@ const ACTIONS = {
     const { pending, limitOn } = view();
     updateLogs(Object.fromEntries(pending.filter((d) => limitOn(d) === 0).map((d) => [d, { cigs: 0, done: true }])));
   },
-  count: (el) => askCount(el.dataset.day),
-  addOne,
-  finish() {
+  count({ dataset: { day } }) {
     const s = view();
-    updateLogs({ [s.today]: { cigs: s.todayLog.cigs, done: true } });
+    askCount(day, s.phase !== 'reducing' || day !== s.today || s.todayLog.done);
+  },
+  addOne,
+  finish: () => askCount(toDay()),
+  async copyMessage(el) {
+    try {
+      await navigator.clipboard.writeText(AWAY_MESSAGE);
+      toast('انسخت. الزقها بالواتساب أو بأي محادثة.');
+    } catch {
+      getSelection().selectAllChildren(el.closest('details').querySelector('[data-message]'));
+      toast('المتصفح ما قبل ينسخ. حددنالك الرسالة، انسخها بإيدك.');
+    }
   },
   quitToday() {
     // After smoking today, today cannot be the first smoke-free day.
@@ -356,13 +408,19 @@ const ACTIONS = {
   quizPick(el) {
     const { question } = ask;
     ask.picked = Number(el.dataset.value);
-    ask.reward = withReward(() => countAnswer(state.game, question.options[ask.picked] === question.answer, toDay()));
+    ask.reward = withReward(() => countAnswer(state.game, question, question.options[ask.picked] === question.answer, toDay()));
     render();
     root.querySelector('[data-act=quizNext]').focus({ preventScroll: true });
   },
-  quizNext() {
-    newQuestion();
+  quizTerm(el) {
+    const i = Number(el.dataset.value);
+    ask.term = ask.term === i ? null : i;
     render();
+    root.querySelector('.meaning').scrollIntoView({ block: 'nearest' });
+    root.querySelector(`[data-act=quizTerm][data-value="${i}"]`).focus({ preventScroll: true });
+  },
+  async quizNext() {
+    await newQuestion();
     window.scrollTo(0, 0);
   },
   urgeSmoked() { smokedNow(); endCraving(); },
@@ -402,12 +460,11 @@ document.addEventListener('click', (event) => {
   if (MOVES[act]) playMove(act, el);
   else ACTIONS[act](el);
 });
-document.addEventListener('change', ({ target }) => {
+document.addEventListener('change', async ({ target }) => {
   if (target.dataset.change !== 'quizField') return;
   state.game.quiz.field = target.value;
-  newQuestion();
-  render();
-  root.querySelector('select').focus({ preventScroll: true });
+  await newQuestion();
+  root.querySelector('select')?.focus({ preventScroll: true });
 });
 window.addEventListener('hashchange', () => {
   if (!state.plan) return;
@@ -416,10 +473,15 @@ window.addEventListener('hashchange', () => {
   render();
   window.scrollTo(0, 0);
 });
-// Left open overnight: show the new day when the user comes back.
+// Left open and picked up again: a new tip, and the new day when it is one.
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state.plan && !moment && !dialog.open && toDay() !== shownDay && route() !== 'craving') render();
+  if (document.hidden) { leftAt = Date.now(); return; }
+  if (!state.plan) return;
+  const back = Date.now() - leftAt > NEW_VISIT;
+  if (back) newVisit();
+  if (!moment && !dialog.open && (back || toDay() !== shownDay) && route() !== 'craving') render();
 });
 
+if (state.plan) newVisit();
 render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');

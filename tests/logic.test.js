@@ -82,8 +82,8 @@ test('missed answers are asked about and never counted as smoking', () => {
   assert.deepEqual(s.pending, [day(1), day(2)]);
 });
 
-test('gradual limit reaches half by week 4, a quarter by week 8, zero after 12', () => {
-  const p = plan({ path: 'gradual', quitDate: day(L.GRADUAL_DAYS) });
+test('older gradual plans keep their table: half by week 4, a quarter by week 8, zero after 12', () => {
+  const p = plan({ path: 'gradual', quitDate: day(84) });
   assert.equal(L.dailyLimit(p, day(0)), 18);
   assert.equal(L.dailyLimit(p, day(21)), 10);
   assert.equal(L.dailyLimit(p, day(49)), 5);
@@ -97,6 +97,54 @@ test('gradual limit reaches half by week 4, a quarter by week 8, zero after 12',
       last = lim;
     }
   }
+});
+
+const steps = (over = {}) => plan({ path: 'gradual', cigsPerDay: 40, ...L.newSteps(D0), ...over });
+
+test('stepped schedule: half within two weeks, then 15, 10, 5 and the quit day after week 8', () => {
+  const p = steps();
+  assert.equal(p.quitDate, day(56));
+  assert.deepEqual([0, 6, 13, 14, 27, 28, 42, 55, 56].map((n) => L.dailyLimit(p, day(n))), [39, 30, 20, 15, 15, 10, 5, 5, 0]);
+  for (const c of [1, 2, 3, 7, 10, 20, 65]) {
+    let last = c;
+    for (let i = 0; i < 56; i++) {
+      const lim = L.dailyLimit(steps({ cigsPerDay: c }), day(i));
+      assert.ok(Number.isInteger(lim) && lim >= 1 && lim <= last, `${c} ${i} ${lim}`);
+      last = lim;
+    }
+  }
+});
+
+test('two days in a row over the limit repeat the step and move the quit day', () => {
+  const p = steps();
+  assert.deepEqual(L.holdSteps(p, logs([40, 30, 40]), day(2)).held, []);
+  const held = L.holdSteps(p, logs([40, 40]), day(1));
+  assert.deepEqual([held.held, held.quitDate], [[day(1)], day(57)]);
+  assert.equal(L.dailyLimit(held, day(2)), L.dailyLimit(p, day(1)));
+  assert.equal(L.dailyLimit(held, day(1)), L.dailyLimit(p, day(1)));
+  assert.equal(L.holdSteps(held, logs([40, 40, 40]), day(2)).quitDate, day(58));
+  assert.deepEqual(L.holdSteps(held, logs([40, 10]), day(1)), p); // corrected, so taken back
+  assert.deepEqual(L.holdSteps(p, logs([40, null, 40]), day(2)).held, []); // no answer is not smoking
+});
+
+test('there is always a quit day, and one that came or was chosen by the user does not move', () => {
+  let p = steps();
+  const all = logs(Array(100).fill(40));
+  for (let i = 0; i < 100; i++) p = L.holdSteps(p, Object.fromEntries(Object.entries(all).slice(0, i + 1)), day(i));
+  assert.equal(p.quitDate, day(56 + 28));
+  const chosen = steps({ quitDate: day(10) });
+  assert.equal(L.holdSteps(chosen, logs([40, 40]), day(1)), chosen);
+  const old = plan({ path: 'gradual', quitDate: day(84) });
+  assert.equal(L.holdSteps(old, logs([40, 40]), day(1)), old);
+  // Correcting an old day on the added last day does not turn that day into the quit day.
+  const last = steps({ held: [day(1)], quitDate: day(57) });
+  assert.equal(L.holdSteps(last, logs([1, 1]), day(56)).quitDate, day(57));
+});
+
+test('the week away from smokers is the first 7 days from the quit day, with notice a day before', () => {
+  const at = (n) => L.summary(plan({ quitDate: day(5) }), {}, day(n));
+  assert.deepEqual([3, 4, 5, 11, 12].map((n) => [at(n).quitIsTomorrow, at(n).awayWeek]),
+    [[false, false], [true, false], [false, true], [false, true], [false, false]]);
 });
 
 test('gradual: flame counts days within the limit, smoke-free days start on the quit day', () => {

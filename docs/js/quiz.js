@@ -1,131 +1,33 @@
-// General knowledge: a checked bank of questions, and maths questions made on the spot.
-// Each row: question, right answer, three wrong answers, short explanation, and the English
-// Wikipedia page the answer was checked against. Keep out anything that changes with time.
+// General knowledge. Most questions come from the fact tables in questions/, one file for each
+// field, loaded when it is first needed. Maths questions are made here, so the answer is always right.
 import { days } from './format.js';
 import { fingerprintText, REMEMBERED, shuffle } from './puzzles.js';
+import { buildQuestion, listQuestions } from './tables.js';
 
 export const FIELDS = {
   history: 'التاريخ', math: 'الرياضيات', science: 'العلوم', politics: 'السياسة', wars: 'الحروب',
-  sports: 'الرياضة', geography: 'الجغرافية', medicine: 'الطب', chemistry: 'الكيمياء',
+  sports: 'الرياضة', geography: 'الجغرافية', countries: 'دول العالم', medicine: 'الطب', chemistry: 'الكيمياء',
 };
 export const QUIZ_SPARKS = 2;
+const POINTS = [10, 20, 30]; // for a level of 1, 2 or 3
 
-export const BANK = {
-  history: [
-    ['أي حرب أنهاها صلح وستفاليا سنة 1648؟', 'حرب الثلاثين عام', ['حرب المئة عام', 'حرب السنوات السبع', 'حرب الوردتين'], 'امتدت من 1618 لحد 1648، والصلح توقع بمدينتين ألمانيتين.', 'Peace_of_Westphalia'],
-    ['أي خليفة عباسي نقل العاصمة من بغداد لسامراء سنة 836؟', 'المعتصم', ['المأمون', 'المتوكل', 'الواثق'], 'المعتصم هو ثامن خليفة عباسي، وأسس سامراء عاصمة جديدة.', 'Al-Mu%27tasim'],
-    ['منو آخر خليفة عباسي ببغداد، انقتل من دخلها المغول سنة 1258؟', 'المستعصم', ['المستنصر', 'الناصر', 'المعتضد'], 'بموت المستعصم انتهت الخلافة العباسية ببغداد.', 'Al-Musta%27sim'],
-    ['منو أسس الإمبراطورية الأكدية؟', 'سرجون', ['نرام سين', 'حمورابي', 'أور نمو'], 'سرجون الأكدي من أوائل الحكام اللي حكموا إمبراطورية بالتاريخ المكتوب.', 'Sargon_of_Akkad'],
-    ['شنو أقدم قانون مكتوب باقي لحد اليوم؟', 'قانون أور نمو', ['شريعة حمورابي', 'الألواح الاثنا عشر', 'قانون جستنيان'], 'أقدم من شريعة حمورابي بحوالي ثلاث قرون.', 'Code_of_Ur-Nammu'],
-    ['بأي سنة انلكى حجر رشيد؟', '1799', ['1699', '1822', '1882'], 'انلكى سنة 1799، وشامبليون أعلن فك رموزه سنة 1822.', 'Rosetta_Stone'],
-    ['بزمن أي سلالة صينية صارت رحلات الأدميرال تشنغ خه؟', 'مينغ', ['تانغ', 'سونغ', 'تشينغ'], 'قاد سبع رحلات بحرية بين 1405 و1433.', 'Zheng_He'],
-    ['منو أول بحار أوروبي دار حول جنوب أفريقيا سنة 1488؟', 'بارتولوميو دياز', ['فاسكو دا غاما', 'ماجلان', 'كولومبوس'], 'دياز وصل قبل فاسكو دا غاما بحوالي عشر سنين.', 'Bartolomeu_Dias'],
-    ['أي بلد استقل سنة 1804 بعد ثورة قام بيها المستعبدون؟', 'هايتي', ['كوبا', 'جامايكا', 'البرازيل'], 'الثورة الهايتية أسست دولة خالية من العبودية يحكمها أهلها.', 'Haitian_Revolution'],
-    ['أي إمبراطور روماني هزم زنوبيا ملكة تدمر؟', 'أورليان', ['تراجان', 'هادريان', 'نيرون'], 'حاصرها بتدمر وأسرها سنة 272.', 'Zenobia'],
-    ['أي مدينة خلاها سنحاريب عاصمة الدولة الآشورية؟', 'نينوى', ['آشور', 'بابل', 'أور'], 'نقل العاصمة إلها من دور شروكين، مدينة أبوه سرجون الثاني.', 'Sennacherib'],
-    ['بأي مدينة انولد الرحالة ابن بطوطة؟', 'طنجة', ['فاس', 'تونس', 'قرطبة'], 'انولد سنة 1304، ورحلاته تقدر بحوالي 117 ألف كيلومتر.', 'Ibn_Battuta'],
-  ],
-  science: [
-    ['شنو أكثف كوكب بالمجموعة الشمسية؟', 'الأرض', ['المشتري', 'عطارد', 'الزهرة'], 'كثافتها حوالي 5.5 غرام لكل سنتيمتر مكعب، وعطارد قريب منها.', 'List_of_Solar_System_objects_by_size'],
-    ['أي كوكب دورته حول نفسه أطول من دورته حول الشمس؟', 'الزهرة', ['عطارد', 'المريخ', 'نبتون'], 'يدور حول نفسه بحوالي 243 يوم، وحول الشمس بحوالي 225.', 'Venus'],
-    ['شنو أكبر قمر بالمجموعة الشمسية؟', 'غانيميد', ['تيتان', 'كاليستو', 'آيو'], 'تابع للمشتري، وحجمه أكبر من كوكب عطارد.', 'Ganymede_(moon)'],
-    ['وحدة التسلا تقيس شنو؟', 'كثافة الفيض المغناطيسي', ['المقاومة الكهربائية', 'السعة الكهربائية', 'شدة الإضاءة'], 'التسلا الوحدة تساوي ويبر واحد لكل متر مربع.', 'Tesla_(unit)'],
-    ['كم قلب عند الأخطبوط؟', '3', ['1', '2', '4'], 'عنده ثلاث قلوب، ودمه مايل للأزرق.', 'Octopus'],
-    ['أي معدن ينقل الأوكسجين بدم الأخطبوط؟', 'النحاس', ['الحديد', 'الزنك', 'المغنيسيوم'], 'البروتين اسمه هيموسيانين، والنحاس يخلي الدم مايل للأزرق.', 'Octopus'],
-    ['أي جسيم يحمل القوة النووية القوية بين الكواركات؟', 'الغلوون', ['الفوتون', 'الإلكترون', 'النيوترينو'], 'الغلوونات تربط الكواركات داخل البروتون والنيوترون.', 'Gluon'],
-    ['شنو ثالث أكثر غاز بالهوا الجاف؟', 'الأرغون', ['ثاني أوكسيد الكاربون', 'الهيليوم', 'الهيدروجين'], 'نسبته حوالي 0.93%، بعد النتروجين والأوكسجين.', 'Atmosphere_of_Earth'],
-    ['بأي طبقة من الغلاف الجوي موجودة طبقة الأوزون؟', 'الستراتوسفير', ['التروبوسفير', 'الميزوسفير', 'الثرموسفير'], 'الستراتوسفير هي الطبقة الثانية من يم الأرض.', 'Atmosphere_of_Earth'],
-    ['على شنو أخذ أينشتاين جائزة نوبل للفيزياء؟', 'التأثير الكهروضوئي', ['النسبية الخاصة', 'النسبية العامة', 'الحركة البراونية'], 'الجائزة چانت لسنة 1921، ومو على النسبية مثل ما يعتقد هواي ناس.', 'Photoelectric_effect'],
-    ['أي جزء من الخلية يصنع البروتين؟', 'الرايبوسوم', ['المايتوكوندريا', 'الليسوسوم', 'الغشاء الخلوي'], 'يقرا تعليمات الـRNA المرسال ويركب منها البروتين.', 'Ribosome'],
-    ['شنو أنعم معدن بمقياس موس للصلادة؟', 'التلك', ['الجبس', 'الكالسيت', 'الفلوريت'], 'التلك رقمه 1، والماس رقمه 10.', 'Mohs_scale'],
-  ],
-  politics: [
-    ['وين مقر محكمة العدل الدولية؟', 'لاهاي', ['جنيف', 'نيويورك', 'بروكسل'], 'هي الجهاز الرئيسي الوحيد للأمم المتحدة اللي مقره مو بنيويورك.', 'International_Court_of_Justice'],
-    ['منو أول أمين عام للأمم المتحدة؟', 'تريغفه لي', ['داغ همرشولد', 'يو ثانت', 'كورت فالدهايم'], 'سياسي نرويجي، استلم المنصب من 1946 لحد 1952.', 'Trygve_Lie'],
-    ['أي بلد من هذولة ما چان من مؤسسي جامعة الدول العربية؟', 'ليبيا', ['العراق', 'لبنان', 'السعودية'], 'الجامعة تأسست سنة 1945 بسبع دول، وليبيا انضمت سنة 1953.', 'Member_states_of_the_Arab_League'],
-    ['أي بلد استضاف مؤتمر باندونغ سنة 1955؟', 'إندونيسيا', ['الهند', 'الصين', 'ماليزيا'], 'جمع دول من آسيا وأفريقيا، أغلبها مستقلة حديثاً.', 'Bandung_Conference'],
-    ['منو أول مرأة بالعالم صارت رئيسة وزراء بالانتخاب؟', 'سيريمافو باندارانايكا', ['إنديرا غاندي', 'غولدا مائير', 'مارغريت تاتشر'], 'استلمت المنصب بسريلانكا سنة 1960.', 'Sirimavo_Bandaranaike'],
-    ['أي بلد چان أول واحد يصوّتن بيه كل النساء بالانتخابات البرلمانية؟', 'نيوزيلندا', ['فنلندا', 'بريطانيا', 'السويد'], 'صار هذا بقانون الانتخاب سنة 1893.', 'Women%27s_suffrage_in_New_Zealand'],
-    ['منو شهر مصطلح «الستار الحديدي» بخطاب سنة 1946؟', 'ونستون تشرشل', ['هاري ترومان', 'جوزيف ستالين', 'شارل ديغول'], 'كاله بخطاب بمدينة فولتون بأمريكا.', 'Iron_Curtain'],
-    ['منو كتب كتاب «اللفياثان» بالفلسفة السياسية؟', 'توماس هوبز', ['جون لوك', 'مكيافيلي', 'جان جاك روسو'], 'انطبع سنة 1651.', 'Leviathan_(Hobbes_book)'],
-    ['منو صاحب كتاب «روح القوانين» عن فصل السلطات؟', 'مونتسكيو', ['فولتير', 'توماس هوبز', 'جون لوك'], 'طلع سنة 1748، ودعا لتوزيع السلطات حتى وحدة تراقب الثانية.', 'The_Spirit_of_Law'],
-    ['شنو أسست معاهدة ماستريخت سنة 1992؟', 'الاتحاد الأوروبي', ['حلف الناتو', 'مجلس أوروبا', 'منظمة التجارة العالمية'], 'توقعت بمدينة ماستريخت بهولندا.', 'Maastricht_Treaty'],
-    ['بأي مدينة تأسست منظمة أوبك سنة 1960؟', 'بغداد', ['فيينا', 'الرياض', 'كاراكاس'], 'أسسها العراق وإيران والكويت والسعودية وفنزويلا.', 'OPEC'],
-    ['أي دولة وافقت على اتفاقية سايكس بيكو ويا بريطانيا وفرنسا؟', 'روسيا', ['ألمانيا', 'أمريكا', 'النمسا'], 'الاتفاقية السرية صارت سنة 1916 بموافقة روسيا القيصرية.', 'Sykes%E2%80%93Picot_Agreement'],
-  ],
-  wars: [
-    ['شكد طالت حرب المئة عام فعلياً؟', '116 سنة', ['99 سنة', '100 سنة', '131 سنة'], 'من 1337 لحد 1453 بين إنكلترا وفرنسا، وبيها فترات هدنة.', 'Hundred_Years%27_War'],
-    ['أقصر حرب مسجلة بالتاريخ چانت بين بريطانيا ومنو؟', 'زنجبار', ['آيسلندا', 'نيبال', 'الدنمارك'], 'صارت سنة 1896، وطالت أقل من ساعة.', 'Anglo-Zanzibar_War'],
-    ['ضد أي سلالة صينية قاتل العباسيون بمعركة طلاس سنة 751؟', 'تانغ', ['هان', 'مينغ', 'سونغ'], 'المعركة صارت بآسيا الوسطى، وانتصر بيها العباسيون.', 'Battle_of_Talas'],
-    ['ضد منو قاتل رمسيس الثاني بمعركة قادش؟', 'الحيثيين', ['الآشوريين', 'الفرس', 'الإغريق'], 'صارت حوالي سنة 1274 قبل الميلاد على نهر العاصي.', 'Battle_of_Kadesh'],
-    ['بأي بلد اليوم موقع معركة واترلو؟', 'بلجيكا', ['فرنسا', 'ألمانيا', 'النمسا'], 'انهزم بيها نابليون يوم 18 حزيران 1815.', 'Battle_of_Waterloo'],
-    ['بأي حرب اشتهرت الممرضة فلورنس نايتنغيل؟', 'حرب القرم', ['الحرب العالمية الأولى', 'حرب البوير', 'الحروب النابليونية'], 'نظمت العناية بالجنود الجرحى بإسطنبول.', 'Florence_Nightingale'],
-    ['أي سلطان قاد جيش المماليك بمعركة عين جالوت؟', 'قطز', ['صلاح الدين', 'قلاوون', 'قايتباي'], 'انتصر على المغول سنة 1260.', 'Battle_of_Ain_Jalut'],
-    ['بأي معركة استعمل الألمان غاز الكلور بشكل واسع على الجبهة الغربية لأول مرة؟', 'إيبر الثانية', ['فردان', 'السوم', 'المارن الأولى'], 'صار هذا يوم 22 نيسان 1915.', 'Second_Battle_of_Ypres'],
-    ['بأي معركة ظهرت الدبابات لأول مرة؟', 'السوم', ['فردان', 'كورسك', 'العلمين'], 'استعملوها البريطانيون بأيلول 1916.', 'Battle_of_the_Somme'],
-    ['بأي معركة هزم سكيبيو الروماني القائد هانيبال؟', 'زاما', ['كاناي', 'تراسيمين', 'تريبيا'], 'صارت سنة 202 قبل الميلاد. الثلاث الباقيات فاز بيهن هانيبال.', 'Battle_of_Zama'],
-    ['شنو چانت عملية بارباروسا سنة 1941؟', 'غزو الاتحاد السوفيتي', ['غزو فرنسا', 'غزو بولندا', 'قصف بريطانيا'], 'بدت بيها ألمانيا وحلفاؤها يوم 22 حزيران 1941.', 'Operation_Barbarossa'],
-    ['بأي سنة صارت معركة حطين؟', '1187', ['1099', '1204', '1291'], 'انتصر بيها صلاح الدين الأيوبي على الصليبيين.', 'Battle_of_Hattin'],
-  ],
-  sports: [
-    ['منو فاز بأول كأس عالم بكرة القدم سنة 1930؟', 'أوروغواي', ['الأرجنتين', 'البرازيل', 'إيطاليا'], 'فازت على أرضها، وغلبت الأرجنتين 4-2 بالنهائي.', '1930_FIFA_World_Cup'],
-    ['منو سجل 13 هدف بكأس عالم وحدة، سنة 1958؟', 'جوست فونتين', ['بيليه', 'غارينشا', 'ريمون كوبا'], 'سجلها اللاعب الفرنسي بست مباريات.', 'Just_Fontaine'],
-    ['شكد المسافة الرسمية للماراثون؟', '42.195 كم', ['40 كم', '41.5 كم', '43.25 كم'], 'مأخوذة من طول سباق أولمبياد لندن 1908.', 'Marathon'],
-    ['وين صارت أول ألعاب أولمبية شتوية سنة 1924؟', 'شاموني', ['سانت موريتز', 'أوسلو', 'إنسبروك'], 'شاموني مدينة بجبال الألب بفرنسا.', '1924_Winter_Olympics'],
-    ['كم لاعب لكل فريق بالملعب بالرغبي الاتحادي (rugby union)؟', '15', ['11', '13', '18'], 'كل فريق يبدي بـ15 لاعب ووياهم احتياط.', 'Rugby_union'],
-    ['منو أول عداء ركض الميل بأقل من أربع دقايق؟', 'روجر بانيستر', ['جيسي أوينز', 'بافو نورمي', 'إميل زاتوبيك'], 'ركضه بـ3:59.4 بأوكسفورد سنة 1954.', 'Roger_Bannister'],
-    ['لاعبة الجمباز ناديا كومانتشي، صاحبة العشرة الكاملة بأولمبياد 1976، من أي بلد؟', 'رومانيا', ['بلغاريا', 'هنغاريا', 'روسيا'], 'أخذتها بأولمبياد مونتريال على جهاز المتوازي المختلف.', 'Nadia_Com%C4%83neci'],
-    ['شكد ارتفاع حلقة السلة عن الأرض؟', '3.05 متر', ['2.75 متر', '2.90 متر', '3.25 متر'], 'يساوي عشر أقدام. اللعبة اخترعها جيمس نايسميث سنة 1891.', 'Basketball'],
-    ['كأس ديفيز بطولة بأي رياضة؟', 'التنس', ['الغولف', 'الكريكت', 'كرة الطاولة'], 'بطولة منتخبات للرجال، بدت سنة 1900.', 'Davis_Cup'],
-    ['منو الرياضي العراقي اللي أخذ برونزية أولمبياد روما 1960؟', 'عبد الواحد عزيز', ['عمو بابا', 'أحمد راضي', 'حسين سعيد'], 'أخذها برفع الأثقال بالوزن الخفيف.', 'Abdul_Wahid_Aziz'],
-    ['شنو أعلى نتيجة ممكنة بلعبة بولنغ وحدة؟', '300', ['200', '250', '360'], 'تحتاج 12 ضربة كاملة ورا بعض.', 'Perfect_game_(bowling)'],
-    ['أي ملاكم خسر من محمد علي كلاي بنزال «قتال الأدغال» سنة 1974؟', 'جورج فورمان', ['جو فريزر', 'سوني ليستون', 'كين نورتون'], 'النزال صار بكينشاسا، وفاز علي بالضربة القاضية بالجولة الثامنة.', 'The_Rumble_in_the_Jungle'],
-  ],
-  geography: [
-    ['شنو أعمق بحيرة بالعالم؟', 'بايكال', ['تنجانيقا', 'فيكتوريا', 'سوبيريور'], 'موجودة بروسيا، وعمقها يوصل 1,642 متر.', 'Lake_Baikal'],
-    ['شنو عاصمة بوركينا فاسو؟', 'واغادوغو', ['باماكو', 'نيامي', 'لومي'], 'البلد چان اسمه فولتا العليا لحد سنة 1984.', 'Burkina_Faso'],
-    ['شنو أكبر صحراء بالعالم إذا حسبنا الصحارى الباردة؟', 'القطبية الجنوبية', ['الصحراء الكبرى', 'الربع الخالي', 'غوبي'], 'مساحتها حوالي 14.2 مليون كم²، والصحراء الكبرى 9.2 مليون.', 'List_of_deserts_by_area'],
-    ['أي بلد محاط كله بجنوب أفريقيا؟', 'ليسوتو', ['إسواتيني', 'بوتسوانا', 'ناميبيا'], 'أكبر الدول الثلاث المحاطة ببلد واحد، والثنتين الباقيات الفاتيكان وسان مارينو.', 'Lesotho'],
-    ['أي بلد ما عنده بحر، وكل جيرانه هم ما عدهم بحر؟', 'أوزبكستان', ['منغوليا', 'كازاخستان', 'أفغانستان'], 'بالعالم بس بلدين بهاي الحالة: أوزبكستان وليختنشتاين.', 'Landlocked_country'],
-    ['شنو أطول سلسلة جبال على اليابسة؟', 'الأنديز', ['الهيمالايا', 'الروكي', 'الأورال'], 'تمتد حوالي 7,000 كم على طول غرب أمريكا الجنوبية.', 'Andes'],
-    ['أي مضيق يفصل بين آسيا وأمريكا الشمالية؟', 'بيرنغ', ['ماجلان', 'ملقا', 'هدسون'], 'عرضه حوالي 82 كم بأضيق مكان، بين روسيا وألاسكا.', 'Bering_Strait'],
-    ['بأي بلد أعلى شلال متواصل بالعالم؟', 'فنزويلا', ['البرازيل', 'كندا', 'زامبيا'], 'شلال أنجل، وارتفاعه 979 متر.', 'Angel_Falls'],
-    ['أي نهر يمر بأربع عواصم؟', 'الدانوب', ['الراين', 'الفولغا', 'النيل'], 'يمر بفيينا وبراتيسلافا وبودابست وبلغراد.', 'Danube'],
-    ['أي بلد چان اسمه داهومي؟', 'بنين', ['غانا', 'توغو', 'مالي'], 'تغير الاسم سنة 1975.', 'Benin'],
-    ['بحيرة تيتيكاكا بين بيرو وأي بلد؟', 'بوليفيا', ['تشيلي', 'الإكوادور', 'كولومبيا'], 'ترتفع حوالي 3,812 متر عن سطح البحر.', 'Lake_Titicaca'],
-    ['شنو أبعد عاصمة دولة مستقلة لجهة الشمال؟', 'ريكيافيك', ['هلسنكي', 'أوسلو', 'ستوكهولم'], 'هي عاصمة آيسلندا.', 'Reykjav%C3%ADk'],
-  ],
-  medicine: [
-    ['شنو أصغر عظم بجسم الإنسان؟', 'الركاب', ['المطرقة', 'السندان', 'العصعص'], 'موجود بالأذن الوسطى، وينقل الصوت للأذن الداخلية.', 'Stapes'],
-    ['نقص أي فيتامين يسبب مرض الإسقربوط؟', 'فيتامين C', ['فيتامين A', 'فيتامين D', 'فيتامين K'], 'فيتامين C اسمه العلمي حامض الأسكوربيك.', 'Scurvy'],
-    ['منو أخذ نوبل سنة 1923 على اكتشاف الأنسولين ويا ماكلاود؟', 'فريدريك بانتنغ', ['ألكسندر فلمنغ', 'روبرت كوخ', 'لويس باستور'], 'اشتغل على الاكتشاف ويا تشارلز بست بجامعة تورنتو.', 'Frederick_Banting'],
-    ['منو أعلن اكتشاف بكتريا السل سنة 1882؟', 'روبرت كوخ', ['لويس باستور', 'جوزيف ليستر', 'إدوارد جينر'], 'أعلنها يوم 24 آذار 1882.', 'Robert_Koch'],
-    ['ضد أي مرض جرب إدوارد جينر اللقاح سنة 1796؟', 'الجدري', ['السل', 'الكوليرا', 'شلل الأطفال'], 'استعمل مادة من جدري البقر.', 'Edward_Jenner'],
-    ['أي خلايا بالبنكرياس تفرز الأنسولين؟', 'خلايا بيتا', ['خلايا ألفا', 'خلايا دلتا', 'خلايا كوبفر'], 'موجودة بجزر لانغرهانس بالبنكرياس.', 'Beta_cell'],
-    ['كم فقرة برقبة الإنسان؟', '7', ['5', '9', '12'], 'أغلب اللبائن عدها نفس العدد.', 'Cervical_vertebrae'],
-    ['أي مرض تنقله بعوضة الأنوفيلس؟', 'الملاريا', ['حمى الضنك', 'الحمى الصفراء', 'التيفوئيد'], 'يسببه طفيلي اسمه البلازموديوم.', 'Anopheles'],
-    ['شكد تعيش كرية الدم الحمراء تقريباً؟', '100 إلى 120 يوم', ['7 إلى 10 أيام', '25 إلى 30 يوم', 'سنة كاملة'], 'بعدها خلايا بلعمية تشيلها من الدم.', 'Red_blood_cell'],
-    ['منو أول من وصف الدورة الدموية الرئوية؟', 'ابن النفيس', ['ابن سينا', 'الرازي', 'الزهراوي'], 'هي مرور الدم من القلب للرئة ورجوعه للقلب.', 'Ibn_al-Nafis'],
-    ['أي معدن يتجمع بالجسم بمرض ويلسون؟', 'النحاس', ['الحديد', 'الزنك', 'الرصاص'], 'يتجمع خصوصاً بالكبد والدماغ.', 'Wilson%27s_disease'],
-    ['أي غدة تفرز الميلاتونين؟', 'الغدة الصنوبرية', ['الغدة النخامية', 'الغدة الدرقية', 'الغدة الكظرية'], 'الميلاتونين هرمون ينظم النوم.', 'Pineal_gland'],
-  ],
-  chemistry: [
-    ['شنو رمز عنصر التنغستن؟', 'W', ['Tu', 'Tn', 'Ts'], 'الرمز من اسمه الألماني Wolfram.', 'Tungsten'],
-    ['أي فلز عنده أعلى درجة انصهار؟', 'التنغستن', ['الحديد', 'البلاتين', 'التيتانيوم'], 'ينصهر بحوالي 3,422 درجة مئوية.', 'Tungsten'],
-    ['أي عنصر سائل بدرجة حرارة الغرفة ويا الزئبق؟', 'البروم', ['اليود', 'الكلور', 'الفوسفور'], 'العنصرين الوحيدين السائلين بالظروف القياسية.', 'Bromine'],
-    ['البرونز سبيكة من النحاس وشنو بالأساس؟', 'القصدير', ['الزنك', 'النيكل', 'الألمنيوم'], 'أما النحاس ويا الزنك فيسوون البراص.', 'Bronze'],
-    ['شنو أعلى عنصر بالكهروسلبية؟', 'الفلور', ['الأوكسجين', 'الكلور', 'السيزيوم'], 'قيمته 3.98 على مقياس باولنغ.', 'Electronegativity'],
-    ['بأي سنة قدم مندلييف جدوله الدوري؟', '1869', ['1789', '1829', '1911'], 'وتوقع بيه عناصر انلكت بعدين، مثل الغاليوم والجرمانيوم.', 'Dmitri_Mendeleev'],
-    ['شنو الاسم العلمي لغاز الضحك؟', 'أوكسيد النتروز', ['ثاني أوكسيد النتروجين', 'أول أوكسيد الكاربون', 'ثاني أوكسيد الكبريت'], 'صيغته N₂O.', 'Nitrous_oxide'],
-    ['أي حامض مأخوذ اسمه من النمل؟', 'حامض الفورميك', ['حامض الخليك', 'حامض الستريك', 'حامض اللاكتيك'], 'كلمة formica باللاتيني معناها نملة، وموجود بأغلب أنواع النمل.', 'Formic_acid'],
-    ['أي غاز نبيل من هذولة مشع؟', 'الرادون', ['النيون', 'الأرغون', 'الهيليوم'], 'يطلع من تحلل الراديوم.', 'Radon'],
-    ['أي عنصر سمته ماري كوري على اسم بلدها؟', 'البولونيوم', ['الراديوم', 'الفرانسيوم', 'الثوريوم'], 'اكتشفته ويا زوجها بيير سنة 1898، والاسم من بولندا.', 'Polonium'],
-    ['شنو المكون الرئيسي للغاز الطبيعي؟', 'الميثان', ['البروبان', 'البيوتان', 'الهيدروجين'], 'نسبته بالغاز الطبيعي ممكن توصل حوالي 95%.', 'Natural_gas'],
-    ['شنو تنتج عملية هابر؟', 'الأمونيا', ['حامض الكبريتيك', 'الصودا الكاوية', 'الأوزون'], 'تجمع النتروجين والهيدروجين ويا عامل مساعد من الحديد.', 'Haber_process'],
-  ],
-};
+/* ---- Loading ---- */
 
-/* ---- Maths, computed here so the answer is always right ---- */
+const banks = {}; // field -> { id: question to build }
+
+/** Fills in the questions of a field. Safe to call again. Fails when offline and not saved yet. */
+export async function loadField(field) {
+  if (field === 'math' || banks[field]) return;
+  const { ROWS, TABLES } = await import(`./questions/${field}.js`);
+  const written = ROWS.map(([text, answer, wrong, why]) => ({ id: text, table: { id: 'written' }, ready: { text, answer, wrong, why, level: 2 } }));
+  const list = [...written, ...TABLES.flatMap(listQuestions)];
+  banks[field] = new Map(list.map((q) => [fingerprintText(q.id), q]));
+}
+export const bankSize = (field) => banks[field].size;
+export const bankOf = (field) => [...banks[field].values()];
+export const build = (q, rnd = Math.random) => q.ready ?? buildQuestion(q, rnd);
+
+/* ---- Maths ---- */
 
 const int = (rnd, from, to) => from + Math.floor(rnd() * (to - from + 1));
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
@@ -195,6 +97,70 @@ export const MATHS = [
     return [`ضوه يومض كل ${a} ثانية، وضوه ثاني كل ${b} ثانية. إذا ومضوا سوية هسه، بعد كم ثانية يومضون سوية مرة ثانية؟`, String(start),
       [a * b, a + b, start * 2, start + a].map(String), `${start} أصغر عدد ينقسم على ${a} وعلى ${b}.`];
   },
+  function sequence(rnd) {
+    const start = int(rnd, 2, 12);
+    const [times, plus] = [pick(rnd, [2, 3]), int(rnd, 1, 9)];
+    const row = [start];
+    while (row.length < 5) row.push(row.at(-1) * times + plus);
+    const end = row.pop();
+    return [`شنو العدد الجاي بالسلسلة: ${row.join('، ')}؟`, n(end), [end - plus, end + times, end + plus, end - 1].map(n),
+      `كل عدد ينضرب بـ${times} وينضاف عليه ${plus}.`];
+  },
+  function clockAngle(rnd) {
+    const [h, m] = [int(rnd, 1, 12), pick(rnd, [10, 20, 30, 40, 50])];
+    const between = (hour) => { const d = Math.abs(((hour % 12) * 60 - 11 * m) / 2); return Math.min(d, 360 - d); };
+    const right = between(h);
+    const naive = Math.abs((h % 12) * 30 - m * 6);
+    return [`شكد أصغر زاوية بين عقارب الساعة من تكون ${h}:${m}؟`, `${right} درجة`, [Math.min(naive, 360 - naive), right + 10, right - 10, right + 25, right - 25, right + 35, right - 35].filter((x) => x !== right && x > 0 && x <= 180).map((x) => `${x} درجة`),
+      'عقرب الساعات يتحرك نص درجة بالدقيقة، وعقرب الدقايق 6 درجات.'];
+  },
+  function handshakes(rnd) {
+    const k = int(rnd, 6, 30);
+    return [`${k} ${k <= 10 ? 'أشخاص' : 'شخص'} كلهم يصافحون بعض مرة وحدة. كم مصافحة تصير؟`, n((k * (k - 1)) / 2), [k * (k - 1), (k * (k + 1)) / 2, k * k, ((k - 1) * (k - 2)) / 2].map(n),
+      `كل واحد يصافح ${k - 1}، ونقسم على 2 لأن المصافحة بين اثنين.`];
+  },
+  function divisors(rnd) {
+    const k = pick(rnd, [24, 28, 30, 32, 36, 40, 42, 44, 45, 48, 50, 54, 56, 60, 63, 64, 66, 70, 72, 75, 80, 81, 84, 88, 90, 96, 98, 99, 100, 108, 120, 144]);
+    const count = Array.from({ length: k }, (_, i) => i + 1).filter((d) => k % d === 0).length;
+    return [`كم عدد صحيح موجب ينقسم عليه ${k} بدون باقي؟`, String(count), [count - 1, count + 1, count - 2, count + 2].map(String),
+      `عدد قواسم ${k} هو ${count}، ويا 1 والعدد نفسه.`];
+  },
+  function average(rnd) {
+    const [k, mean, next] = [int(rnd, 4, 9), int(rnd, 12, 60), int(rnd, 2, 9)];
+    const added = mean + next * (k + 1);
+    return [`معدل ${k} أعداد هو ${mean}. انضاف عدد جديد وصار المعدل ${mean + next}. شنو العدد الجديد؟`, n(added), [mean + next, mean + next * k, added + mean, added - 1].map(n),
+      `المجموع صار ${(mean + next) * (k + 1)} بعد ما چان ${mean * k}.`];
+  },
+  function speed(rnd) {
+    const [a, b] = pick(rnd, [[60, 40], [90, 45], [120, 60], [100, 25], [60, 30], [80, 20], [90, 60], [120, 40], [120, 80], [150, 100], [60, 20], [140, 35]]);
+    const mean = (2 * a * b) / (a + b);
+    return [`سيارة راحت بسرعة ${a} كم بالساعة ورجعت بنفس الطريق بسرعة ${b}. شكد معدل سرعتها للرحلة كلها؟`, `${n(mean)} كم/ساعة`, [(a + b) / 2, a - b, mean + 4, mean - 6].map((x) => `${n(x)} كم/ساعة`),
+      'المعدل مو نص المجموع، لأن الرجعة أخذت وقت أطول.'];
+  },
+  function binary(rnd) {
+    const k = int(rnd, 17, 127);
+    const show = (x) => x.toString(2);
+    return [`شلون ينكتب العدد ${k} بالنظام الثنائي؟`, show(k), [k + 1, k - 1, k + 2, k ^ 4].map(show),
+      `بالنظام الثنائي كل خانة ضعف اللي بعدها، ومجموع الخانات اللي بيها 1 هو ${k}.`];
+  },
+  function equation(rnd) {
+    const [x, a, c] = [int(rnd, 3, 25), int(rnd, 3, 9), int(rnd, 1, 2)];
+    const b = int(rnd, 5, 40);
+    return [`إذا ${a}س + ${b} = ${c === 1 ? '' : c}س + ${(a - c) * x + b}، شكد قيمة س؟`, String(x), [x + 1, x - 1, x + a, x * 2].map(String),
+      `ننقل السينات لجهة وحدة: ${a - c}س = ${(a - c) * x}.`];
+  },
+  function rightTriangle(rnd) {
+    const [a, b, c] = pick(rnd, [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [9, 40, 41], [12, 35, 37]]);
+    const k = int(rnd, 1, 6);
+    return [`مثلث قائم ضلعيه القصار ${a * k} و${b * k} سم. شكد طول الوتر؟`, `${c * k} سم`, [(a + b) * k, c * k + 1, c * k - 1, c * k + 3].map((x) => `${x} سم`),
+      `مربع الوتر يساوي مجموع مربعي الضلعين، حسب نظرية فيثاغورس.`];
+  },
+  function doubling(rnd) {
+    const [start, hours, every] = [int(rnd, 2, 9) * 10, int(rnd, 3, 7), pick(rnd, [20, 30])];
+    const end = start * 2 ** ((hours * 60) / every);
+    return [`بكتريا عددها ${start} وتتضاعف كل ${every} دقيقة. شكد يصير عددها بعد ${hours} ساعات؟`, n(end), [end / 2, end * 2, end / 4, start * hours * 2].map(n),
+      `تتضاعف ${(hours * 60) / every} مرة.`];
+  },
 ];
 
 /* ---- Picking the next question ---- */
@@ -202,39 +168,71 @@ export const MATHS = [
 function mathQuestion(game, rnd) {
   for (let tries = 0; ; tries++) {
     const [text, answer, wrong, why] = pick(rnd, MATHS)(rnd);
-    const mark = fingerprintText(text + answer + wrong.join());
+    const mark = fingerprintText(text + answer);
     if (tries < 60 && game.seen.includes(mark)) continue;
     game.seen = [...game.seen, mark].slice(-REMEMBERED);
-    return { text, answer, wrong: [...new Set(wrong)].filter((w) => w !== answer).slice(0, 3), why };
+    return { text, answer, wrong: [...new Set(wrong)].filter((w) => w !== answer).slice(0, 3), why, level: 2 };
   }
 }
 
-/** Unseen questions first. When a field runs out, the one seen longest ago comes back. */
-export function nextQuestion(game, rnd = Math.random) {
-  const { quiz } = game;
-  const idOf = (row) => fingerprintText(row[0]);
-  const fresh = (field) => BANK[field].filter((row) => !quiz.seen.includes(idOf(row)));
-  let { field } = quiz;
-  if (field === 'all') {
-    const open = Object.keys(FIELDS).filter((f) => f === 'math' || fresh(f).length);
-    // With only maths left, go back over every field instead.
-    field = pick(rnd, open.length > 1 ? open : Object.keys(FIELDS));
-  }
-  let question;
-  if (field === 'math') question = mathQuestion(game, rnd);
-  else {
-    const oldest = () => [...BANK[field]].sort((a, b) => quiz.seen.indexOf(idOf(a)) - quiz.seen.indexOf(idOf(b)))[0];
-    const row = fresh(field).length ? pick(rnd, fresh(field)) : oldest();
-    quiz.seen = [...quiz.seen.filter((id) => id !== idOf(row)), idOf(row)];
-    question = { text: row[0], answer: row[1], wrong: row[2], why: row[3] };
-  }
-  return { field, text: question.text, answer: question.answer, why: question.why, options: shuffle([question.answer, ...question.wrong], rnd) };
+/** Which field comes next. Load it before asking for a question. */
+export const nextField = (game, rnd = Math.random) => (game.quiz.field === 'all' ? pick(rnd, Object.keys(FIELDS)) : game.quiz.field);
+
+/** A question of the field that was not asked before. When all were asked, the field starts over. */
+function bankQuestion(quiz, field, rnd) {
+  const bank = banks[field];
+  let seen = new Set((quiz.seen[field] ?? []).filter((mark) => bank.has(mark)));
+  if (seen.size === bank.size) seen = new Set();
+  const tables = {};
+  for (const [mark, q] of bank) if (!seen.has(mark)) (tables[q.table.id] ??= []).push(mark);
+  // Large tables come more often, but not so often that they push the small ones out.
+  const weights = Object.values(tables).map((list) => Math.sqrt(list.length));
+  let left = rnd() * weights.reduce((a, b) => a + b);
+  const group = Object.values(tables).find((_, i) => (left -= weights[i]) < 0) ?? Object.values(tables)[0];
+  const mark = pick(rnd, group);
+  quiz.seen[field] = [...seen, mark];
+  return build(bank.get(mark), rnd);
 }
 
-export function countAnswer(game, right, day) {
+export function nextQuestion(game, field, rnd = Math.random) {
+  const { wrong, ...question } = field === 'math' ? mathQuestion(game, rnd) : bankQuestion(game.quiz, field, rnd);
+  return { ...question, field, points: POINTS[question.level - 1], options: shuffle([question.answer, ...wrong], rnd) };
+}
+
+/* ---- Points and the knowledge level ---- */
+
+export const newScore = () => ({ asked: 0, right: 0, won: 0, of: 0 });
+
+/** A wrong answer takes nothing away: the user may be in the middle of a craving. */
+export function countAnswer(game, { field, points }, right, day) {
   const { quiz } = game;
+  const score = (quiz.score[field] ??= newScore());
   quiz.total[day] = (quiz.total[day] ?? 0) + 1;
+  score.asked += 1;
+  score.of += points;
   if (!right) return;
   quiz.right[day] = (quiz.right[day] ?? 0) + 1;
+  score.right += 1;
+  score.won += points;
   game.sparks += QUIZ_SPARKS;
+}
+
+export const IQ_NAMES = ['مستكشف', 'متابع', 'مطّلع', 'مثقف', 'موسوعة'];
+export const ENOUGH_ANSWERS = { all: 20, field: 10 };
+
+/** Pure guessing gets one in four right, so that share counts as zero. Harder questions weigh more. */
+const knowledge = ({ won, of }) => (of ? Math.max(0, (won / of - 0.25) / 0.75) : 0);
+
+/** This measures general knowledge. It is not an IQ test, so no number on an IQ scale is ever shown. */
+export function knowledgeLevel(scores) {
+  const total = newScore();
+  for (const s of Object.values(scores)) for (const key of Object.keys(total)) total[key] += s[key];
+  const share = knowledge(total);
+  const fields = Object.entries(scores).filter(([, s]) => s.asked >= ENOUGH_ANSWERS.field)
+    .map(([id, s]) => ({ id, share: knowledge(s), asked: s.asked, right: s.right }))
+    .sort((a, b) => b.share - a.share);
+  return {
+    points: total.won, asked: total.asked, left: Math.max(0, ENOUGH_ANSWERS.all - total.asked), share, fields,
+    level: Math.min(IQ_NAMES.length - 1, Math.floor(share * IQ_NAMES.length)),
+  };
 }

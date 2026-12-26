@@ -1,6 +1,7 @@
 // Turns what the user recorded into the numbers of the analysis page. No screens, no storage.
 import { addDays, daysBetween, eachDay, toDay } from './dates.js';
 import { dayStatus, savedOn, trackingStart } from './logic.js';
+import { knowledgeLevel } from './quiz.js';
 
 export const RANGES = { week: 7, month: 30, all: Infinity };
 // Below these counts the page says how many are left instead of drawing a conclusion.
@@ -82,5 +83,6 @@ export function analyse({ plan, logs, cravings, slips, game }, today, range) {
     },
     puzzles: count(game.solves),
     quiz: { total: count(game.quiz.total), right: count(game.quiz.right) },
+    knowledge: knowledgeLevel(game.quiz.score), // from every answer so far, whatever the period
   };
 }

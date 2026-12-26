@@ -11,7 +11,7 @@ const plan = { path: 'gradual', startDate: D0, quitDate: day(84), cigsPerDay: 20
 const urge = (d, hour, result = 'passed', by = 'breathe') =>
   ({ at: new Date(`${d}T${String(hour).padStart(2, '0')}:30:00`).toISOString(), result, by });
 const run = (today, range, { logs = {}, cravings = [], slips = [], solves = {}, p = plan } = {}) =>
-  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, game: { solves, quiz: { total: {}, right: {} } } }, today, range);
+  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, game: { solves, quiz: { total: {}, right: {}, score: {} } } }, today, range);
 const done = (cigs) => ({ cigs, done: true });
 
 test('the average uses confirmed days only, and an open day still shows', () => {
