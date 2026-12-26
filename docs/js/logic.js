@@ -6,7 +6,8 @@
 // logs: { 'YYYY-MM-DD': { cigs, done } }
 //   done = the user confirmed the day. A day that is not confirmed is never
 //   assumed to be a smoking day or a smoke-free day.
-import { addDays, daysBetween, eachDay } from './dates.js';
+//   passed = cravings beaten that day, filled in by withPassed and never saved here.
+import { addDays, daysBetween, eachDay, toDay } from './dates.js';
 
 export const GOALS = [1, 3, 7, 14, 21, 28, 90, 180, 365];
 export const GRADUAL_DAYS = 84;
@@ -87,19 +88,37 @@ export function setPrice(prices, day, price) {
     .sort((a, b) => a.from.localeCompare(b.from));
 }
 
-/** Never negative: smoking more than usual saves 0 and takes nothing from the total. */
+/** Adds to each day how many cravings were beaten on it. */
+export function withPassed(logs, cravings) {
+  const days = { ...logs };
+  for (const { at, result } of cravings) {
+    if (result !== 'passed') continue;
+    const day = toDay(new Date(at));
+    const log = days[day] ?? { cigs: 0, done: false };
+    days[day] = { ...log, passed: (log.passed ?? 0) + 1 };
+  }
+  return days;
+}
+
+/**
+ * Never negative: smoking more than usual saves 0 and takes nothing from the total.
+ * Until the day is confirmed, each beaten craving saves one cigarette. Confirming the day
+ * replaces that with the real count, so no cigarette is counted twice.
+ */
 export function savedOn(plan, logs, day) {
   const log = logs[day];
-  if (!log?.done) return 0;
-  const fewer = Math.max(0, plan.cigsPerDay - log.cigs);
+  if (!log) return 0;
+  const notSmoked = Math.max(0, plan.cigsPerDay - log.cigs);
+  const fewer = log.done ? notSmoked : Math.min(log.passed ?? 0, notSmoked);
   return (fewer * priceOn(plan, day)) / plan.packSize;
 }
 
 export function computeSavings(plan, logs, today) {
   const start = trackingStart(plan);
-  const days = Object.keys(logs).filter((d) => logs[d].done && d >= start && d <= today).sort();
+  const days = Object.keys(logs).filter((d) => d >= start && d <= today).sort();
   const total = days.reduce((sum, d) => sum + savedOn(plan, logs, d), 0);
-  const recent = days.slice(-7);
+  // An open day is only partly counted, so it would pull the forecast down.
+  const recent = days.filter((d) => logs[d].done).slice(-7);
   const average = recent.length
     ? recent.reduce((sum, d) => sum + savedOn(plan, logs, d), 0) / recent.length
     : 0;

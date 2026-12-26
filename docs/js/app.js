@@ -1,5 +1,5 @@
 import { addDays, toDay } from './dates.js';
-import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary } from './logic.js';
+import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary, withPassed } from './logic.js';
 import { clear, isValidState, load, save, upgrade } from './store.js';
 import { dayLabel, esc, parseNumber } from './format.js';
 import { URGE_STEPS, WALK_STEPS } from './content.js';
@@ -31,13 +31,14 @@ const goHome = () => history.replaceState(null, '', '#home');
 
 function view() {
   const today = toDay();
-  const s = summary(state.plan, state.logs, today);
+  const logs = withPassed(state.logs, state.cravings);
+  const s = summary(state.plan, logs, today);
   return {
     ...s,
     counted: s.clean ?? s.flame,
     plan: state.plan, game: state.game, today, hour: new Date().getHours(),
     limitOn: (day) => dailyLimit(state.plan, day),
-    savedOn: (day) => savedOn(state.plan, state.logs, day),
+    savedOn: (day) => savedOn(state.plan, logs, day),
     cravingsPassed: state.cravings.filter((c) => c.result === 'passed').length,
   };
 }
@@ -283,11 +284,12 @@ const ACTIONS = {
     render();
   },
   urgePassed() {
+    const before = view().savings.total;
     state.cravings.push({ at: new Date().toISOString(), result: 'passed' });
     persist();
     craving = 'breathe';
     goHome();
-    showMoment({ type: 'passed' });
+    showMoment({ type: 'passed', gained: view().savings.total - before });
   },
   urgeAgain() {
     // It was not over yet, so do not count it as passed.

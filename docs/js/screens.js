@@ -60,7 +60,7 @@ function askToday(s) {
   if (s.phase === 'reducing') {
     return `<section class="stack"><p class="strong">دخنت اليوم ${num(n)} من ${num(s.limit)}</p>
       <div class="chips">${chip('addOne', 'دخنت وحدة', false)}${done ? chip('count', 'عدّل العدد', false, `data-day="${s.today}"`) : chip('finish', 'اختم اليوم', false)}</div>
-      <p class="soft">${done || n > 0 ? after : 'من يخلص يومك، اختمه حتى تكبر الشعلة وينحسب التوفير.'}</p></section>`;
+      <p class="soft">${done || n > 0 ? after : 'من يخلص يومك، اختمه حتى تكبر الشعلة وينحسب توفير اليوم كله.'}</p></section>`;
   }
   return `<section class="stack"><p class="strong">شلون يومك لهسه؟</p>
     <div class="chips">${chip('clean', 'ما دخنت', done && n === 0, `data-day="${s.today}"`)}
@@ -161,10 +161,18 @@ export const cravingScreen = (walking, worn) => `<main class="full night">
     <button class="btn plain" data-act="urgePlay">العب لعبة</button>
     <button class="btn plain" data-act="urgeSmoked">دخنت</button></div></div></main>`;
 
+/** Promises an amount only when it was really added to the savings. */
+function passedSavings(s, gained) {
+  const pill = (label, amount) => `<p class="pill"><span>${label}</span><span class="figure">${money(amount)}</span></p>`;
+  if (gained > 0) return pill('وفّرت', gained);
+  if (s.phase === 'countdown') return '<p class="soft">التوفير ينحسب من يومك الأول.</p>';
+  return s.savings.today > 0 ? `${pill('وفّرت اليوم', s.savings.today)}<p class="soft">وهاي الجكارة محسوبة وياها.</p>` : '';
+}
+
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
-  passed: (s) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
-    <p class="pill"><span>وفّرت</span><span class="figure">${money(priceOn(s.plan, s.today) / s.plan.packSize)}</span></p>
+  passed: (s, { gained }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
+    ${passedSavings(s, gained)}
     <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,
 

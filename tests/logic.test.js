@@ -139,3 +139,41 @@ test('each badge shows what was saved on the day it was reached', () => {
   const s = L.summary(plan(), l, day(4));
   assert.deepEqual(s.badges, [{ goal: 3, saved: 3000 }, { goal: 1, saved: 1000 }]);
 });
+
+const beaten = (...days) => days.map((d) => ({ at: new Date(`${d}T12:00:00`).toISOString(), result: 'passed' }));
+const savingsWith = (p, l, cravings, today) => L.computeSavings(p, L.withPassed(l, cravings), today);
+
+test('each beaten craving adds one cigarette to today and to the total at once', () => {
+  const p = plan({ path: 'gradual', quitDate: day(84) });
+  const open = { [D0]: { cigs: 5, done: false } };
+  assert.equal(savingsWith(p, open, beaten(D0), D0).today, 50);
+  const two = savingsWith(p, open, beaten(D0, D0), D0);
+  assert.deepEqual([two.today, two.total, two.average], [100, 100, 0]);
+  assert.equal(savingsWith(plan(), {}, beaten(D0), D0).today, 50);
+});
+
+test('confirming the day does not count beaten cravings twice', () => {
+  assert.equal(savingsWith(plan(), logs([5]), beaten(D0, D0), D0).today, 750);
+  assert.equal(savingsWith(plan(), logs([0]), beaten(D0), D0).total, 1000);
+});
+
+test('beaten cravings never save more than the cigarettes not smoked', () => {
+  const many = beaten(...Array(50).fill(D0));
+  assert.equal(savingsWith(plan(), {}, many, D0).today, 1000);
+  assert.equal(savingsWith(plan(), { [D0]: { cigs: 18, done: false } }, many, D0).today, 100);
+  assert.equal(savingsWith(plan(), { [D0]: { cigs: 25, done: false } }, many, D0).today, 0);
+});
+
+test('beaten cravings stay in the total the next day, and do not confirm the day', () => {
+  const l = L.withPassed({}, beaten(D0));
+  const s = L.summary(plan(), l, day(1));
+  assert.deepEqual([s.savings.today, s.savings.total], [0, 50]);
+  assert.deepEqual(s.pending, [D0]);
+  assert.equal(s.flame.current, 0);
+});
+
+test('only beaten cravings from the first day of the plan count', () => {
+  const smoked = [{ at: new Date(`${D0}T12:00:00`).toISOString(), result: 'smoked' }];
+  assert.equal(savingsWith(plan(), {}, smoked, D0).total, 0);
+  assert.equal(savingsWith(plan({ quitDate: day(5) }), {}, beaten(D0), D0).total, 0);
+});
