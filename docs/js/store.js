@@ -1,4 +1,5 @@
 // The only file that touches device storage. The mobile app can swap it later.
+import { FIELDS } from './quiz.js';
 import { KINDS, LEVELS, newGame, REWARDS } from './puzzles.js';
 
 const KEY = 'quit-smoking:v1';
@@ -30,6 +31,8 @@ export function isValidState(s) {
 export function upgrade(state) {
   const old = isObject(state.game) ? state.game : {};
   const whole = (v, max = Infinity) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
+  const perDay = (v) => Object.fromEntries(Object.entries(isObject(v) ? v : {}).filter(([day, n]) => isDay(day) && whole(n)));
+  const quiz = isObject(old.quiz) ? old.quiz : {};
   const list = (v, ok) => (Array.isArray(v) ? v.filter(ok) : []);
   return {
     ...state,
@@ -38,7 +41,11 @@ export function upgrade(state) {
       level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),
       worn: list(old.worn, (id) => REWARDS.some((r) => r.id === id)),
       seen: list(old.seen, Number.isInteger), recent: list(old.recent, (k) => KINDS.includes(k)),
-      solves: Object.fromEntries(Object.entries(isObject(old.solves) ? old.solves : {}).filter(([day, n]) => isDay(day) && whole(n))),
+      solves: perDay(old.solves),
+      quiz: {
+        field: Object.hasOwn(FIELDS, quiz.field) ? quiz.field : 'all',
+        seen: list(quiz.seen, Number.isInteger), total: perDay(quiz.total), right: perDay(quiz.right),
+      },
     },
   };
 }

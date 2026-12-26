@@ -5,7 +5,7 @@ import { dayStatus, savedOn, trackingStart } from './logic.js';
 export const RANGES = { week: 7, month: 30, all: Infinity };
 // Below these counts the page says how many are left instead of drawing a conclusion.
 export const ENOUGH = { times: 10, helpers: 10, reasons: 3 };
-export const HELPERS = ['breathe', 'walk', 'game'];
+export const HELPERS = ['breathe', 'walk', 'game', 'quiz', 'hobby'];
 
 export const TIMES = ['morning', 'afternoon', 'evening', 'night'];
 export const timeOf = (hour) => (hour < 5 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
@@ -47,6 +47,8 @@ export function analyse({ plan, logs, cravings, slips, game }, today, range) {
   const from = start > since ? start : since;
   const inRange = (day) => day >= since && day <= today;
 
+  const count = (perDay) => sum(Object.entries(perDay).filter(([day]) => inRange(day)).map(([, n]) => n));
+
   const days = from > today ? [] : [...eachDay(from, today)];
   const done = days.filter((d) => logs[d]?.done);
   const urges = cravings.filter((c) => inRange(toDay(new Date(c.at))));
@@ -78,6 +80,7 @@ export function analyse({ plan, logs, cravings, slips, game }, today, range) {
       rows: [...new Set(reasons)].map((id) => ({ id, count: reasons.filter((r) => r === id).length }))
         .sort((a, b) => b.count - a.count),
     },
-    puzzles: sum(Object.entries(game.solves).filter(([day]) => inRange(day)).map(([, n]) => n)),
+    puzzles: count(game.solves),
+    quiz: { total: count(game.quiz.total), right: count(game.quiz.right) },
   };
 }

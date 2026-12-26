@@ -1,5 +1,7 @@
 import { flame, icon } from './art.js';
 import { sparks } from './format.js';
+import { closeButton, cravingFoot } from './screens.js';
+import { FIELDS, QUIZ_SPARKS } from './quiz.js';
 import { blow, LEVELS, nextReward, REWARDS, touching } from './puzzles.js';
 
 const COLOR = { gold: '#FFC83D', sky: '#8FD3F4', pink: '#F7A8C4' };
@@ -128,18 +130,36 @@ export function gameScreen(play, game) {
   const view = VIEWS[puzzle.kind];
   const canHint = puzzle.options || puzzle.kind === 'memory' ? !play.hinted && (puzzle.kind !== 'memory' || play.hidden) : true;
   return `<main class="full night game" style="--tint:${puzzle.tint}">
-    <div class="head"><a class="icon-btn" href="#home" aria-label="إغلاق">${icon('close')}</a>
+    <div class="head">${closeButton}
       <div class="levels" role="group" aria-label="الصعوبة">${LEVELS.map((name, i) =>
         `<button data-act="gameLevel" data-value="${i}" aria-pressed="${i === game.level}">${name}</button>`).join('')}</div>
       <span class="clock">${sparks(game.sparks)}</span></div>
     ${play.solved ? solvedView(play, game) : `<div class="play"><h1>${view.title}</h1><p class="ask-text">${view.text(puzzle, play)}</p>
       ${view.draw(play)}
       <p class="note" role="status">${play.note}</p>
-      <div class="tools">${canHint ? '<button data-act="gameHint">تلميح</button>' : ''}<button data-act="gameNext">غيّر اللغز</button></div></div>`}
-    <div class="foot">${play.solved ? '<button class="btn gold" data-act="gameNext">لغز ثاني</button>' : ''}
-      <button class="btn white" data-act="urgePassed">مرّت الرغبة</button>
-      <div class="links two"><button class="btn plain" data-act="urgeBreathe">أرجع للتنفس</button>
-      <button class="btn plain" data-act="urgeSmoked">دخنت</button></div></div></main>`;
+      <div class="tools">${canHint ? '<button data-act="gameHint">تلميح</button>' : ''}<button data-act="gameNext">غيّر اللغز</button><button data-act="urgePlay">غيّر اللعبة</button></div></div>`}
+    ${cravingFoot(['breathe', 'smoked'], play.solved ? '<button class="btn gold" data-act="gameNext">لغز ثاني</button>' : '')}</main>`;
+}
+
+/** ask: { question, picked, reward }. One try, then the right answer and why. */
+export function quizScreen({ question, picked, reward }, game) {
+  const done = picked !== null;
+  const right = done && question.options[picked] === question.answer;
+  const option = (text, i) => {
+    const state = !done ? '' : text === question.answer ? 'right' : i === picked ? 'wrong' : 'other';
+    const mark = state === 'right' ? icon('check') : state === 'wrong' ? icon('close') : '';
+    return `<li><button data-act="quizPick" data-value="${i}" class="${state}"${done ? ' disabled' : ''}><span>${text}</span>${mark}</button></li>`;
+  };
+  return `<main class="full night game quiz">
+    <div class="head">${closeButton}
+      <select data-change="quizField" aria-label="المجال"><option value="all">كل المجالات</option>${Object.entries(FIELDS).map(([id, name]) =>
+    `<option value="${id}"${id === game.quiz.field ? ' selected' : ''}>${name}</option>`).join('')}</select>
+      <span class="clock">${sparks(game.sparks)}</span></div>
+    <div class="play"><p class="field-name">${FIELDS[question.field]}</p><h2>${question.text}</h2>
+      <ul>${question.options.map(option).join('')}</ul>
+      <div class="why" role="status">${done ? `<b>${right ? `صح! ربحت ${sparks(QUIZ_SPARKS)}.` : 'مو هاي، وماكو خسارة.'}${reward ? ` وشعلتك ربحت ${reward.name}!` : ''}</b><p>${question.why}</p>` : ''}</div>
+      <div class="tools">${done ? '' : '<button data-act="quizNext">غيّر السؤال</button>'}<button data-act="urgePlay">غيّر اللعبة</button></div></div>
+    ${cravingFoot(['breathe', 'smoked'], done ? '<button class="btn gold" data-act="quizNext">سؤال ثاني</button>' : '')}</main>`;
 }
 
 const WRONG = 'مو هاي. جرب غيرها، ماكو خسارة.';

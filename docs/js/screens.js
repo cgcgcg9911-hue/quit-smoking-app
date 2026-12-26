@@ -1,5 +1,5 @@
 import { cigs, dayLabel, days, daysWord, esc, goalName, money, num, sparks } from './format.js';
-import { familyIdea, MEDICINES, SLIP_REASONS, sloganFor, tipFor } from './content.js';
+import { HOBBIES, familyIdea, MEDICINES, SLIP_REASONS, sloganFor, tipFor } from './content.js';
 import { badge, flame, icon } from './art.js';
 import { priceOn } from './logic.js';
 import { earnedRewards, nextReward } from './puzzles.js';
@@ -112,7 +112,7 @@ const badgeList = (list, note = '') => `<ul class="badges">${list.map(({ goal, s
 function rewardsPanel({ sparks: total, worn }) {
   const earned = earnedRewards(total);
   const next = nextReward(total);
-  return `<section class="stack"><h2>مكافآت الألغاز</h2>
+  return `<section class="stack"><h2>مكافآت اللعب</h2>
     <p class="soft">عندك ${sparks(total)}.${next ? ` باقي ${sparks(next.at - total)} على ${next.name}.` : ''}</p>
     ${earned.length ? `<p>اختار شنو تلبس شعلتك:</p><div class="chips">${earned.map((r) => chip('wear', r.name, worn.includes(r.id), `data-id="${r.id}"`)).join('')}</div>` : ''}</section>`;
 }
@@ -150,16 +150,45 @@ export const medicineScreen = () => `<h1>دليل العلاج المساعد</h
   <a class="small" href="https://www.cochrane.org/evidence/CD015226_how-effective-are-medications-and-e-cigarettes-quitting-smoking-and-what-works-best" target="_blank" rel="noopener">المصدر: مراجعة كوكرين للأدوية</a>
   <a class="btn white" href="#more">رجوع لخطتك</a>`;
 
+const CRAVING_BUTTONS = {
+  breathe: ['urgeBreathe', 'أرجع للتنفس', 'wind'],
+  walk: ['urgeWalk', 'أتمشى شوية', 'walk'],
+  play: ['urgePlay', 'العب لعبة', 'play'],
+  hobby: ['urgeHobby', 'مارس هواية', 'hobby'],
+  smoked: ['urgeSmoked', 'دخنت', 'cigarette'],
+};
+/** The bottom of every craving screen: one main button, then equal ones two in a row. */
+export const cravingFoot = (names, first = '') => `<div class="foot">${first}
+  <button class="btn white" data-act="urgePassed">مرّت الرغبة</button>
+  <div class="tiles">${names.map((name) => {
+    const [act, label, picture] = CRAVING_BUTTONS[name];
+    return `<button class="btn tile" data-act="${act}">${icon(picture)}<span>${label}</span></button>`;
+  }).join('')}</div></div>`;
+export const closeButton = `<a class="icon-btn" href="#home" aria-label="إغلاق">${icon('close')}</a>`;
+
 export const cravingScreen = (walking, worn) => `<main class="full night">
-  <div class="head"><a class="icon-btn" href="#home" aria-label="إغلاق">${icon('close')}</a><span class="clock" data-clock></span></div>
+  <div class="head">${closeButton}<span class="clock" data-clock></span></div>
   <div class="rings ${walking ? 'still' : 'breathing'}">${flame(walking ? 'calm' : 'breathing', 150, 1, worn)}</div>
   <div class="say"><h1 data-lead></h1><p data-say aria-live="polite"></p></div>
-  <div class="foot"><button class="btn white" data-act="urgePassed">مرّت الرغبة</button>
-    <div class="links">${walking
-    ? '<button class="btn plain" data-act="urgeBreathe">أرجع للتنفس</button>'
-    : '<button class="btn plain" data-act="urgeWalk">أتمشى شوية</button>'}
-    <button class="btn plain" data-act="urgePlay">العب لعبة</button>
-    <button class="btn plain" data-act="urgeSmoked">دخنت</button></div></div></main>`;
+  ${cravingFoot([walking ? 'breathe' : 'walk', 'play', 'hobby', 'smoked'])}</main>`;
+
+export const playMenu = ({ sparks: total, worn }) => `<main class="full night">
+  <div class="head">${closeButton}<span class="clock">${sparks(total)}</span></div>
+  <div class="middle">${flame('happy', 120, 1, worn)}<h1>شنو تحب تلعب؟</h1>
+    <div class="choices">
+      <button data-act="urgePuzzle">${icon('puzzle')}<span><b>ألغاز</b><small>أشكال وتفكير، وكل مرة لغز جديد</small></span></button>
+      <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>اختبر نفسك بتسع مجالات</small></span></button></div></div>
+  ${cravingFoot(['breathe', 'smoked'])}</main>`;
+
+export function hobbyScreen(id, worn) {
+  const [name, start] = HOBBIES[id];
+  return `<main class="full night"><div class="head">${closeButton}</div>
+  <div class="middle">${flame('calm', 120, 1, worn)}<p class="soft">شنو رأيك تجرب</p>
+    <section class="hobby" aria-live="polite"><h1>${name}</h1><p>${start}</p></section>
+    <div class="tiles"><button class="btn gold" data-act="hobbyTry">سأجربها</button>
+      <button class="btn tile" data-act="hobbyNext">غيرها</button></div></div>
+  ${cravingFoot(['breathe', 'smoked'])}</main>`;
+}
 
 /** Says so when the home total does not move, so the amount is never a false promise. */
 function passedSavings(s, gained) {
@@ -171,7 +200,7 @@ function passedSavings(s, gained) {
 
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
-  passed: (s, { gained }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
+  passed: (s, { gained, hobby }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${hobby === undefined ? 'عدّيتها!' : `يلا ${HOBBIES[hobby][0]}!`}</h1><p class="soft">${hobby === undefined ? 'هاي جكارة ما دخنتها.' : HOBBIES[hobby][1]}</p>
     ${passedSavings(s, gained)}
     <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,

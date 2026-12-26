@@ -4,7 +4,7 @@ import { chip } from './screens.js';
 
 const RANGE_NAMES = { week: 'أسبوع', month: 'شهر', all: 'الكل' };
 const TIME_NAMES = { morning: 'الصبح', afternoon: 'الظهر والعصر', evening: 'المسا', night: 'بالليل' };
-const HELPER_NAMES = { breathe: 'التنفس', walk: 'المشي', game: 'الألغاز' };
+const HELPER_NAMES = { breathe: 'التنفس', walk: 'المشي', game: 'الألغاز', quiz: 'المعلومات العامة', hobby: 'الهوايات' };
 const oneDigit = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 
 const pointName = (p, today) => (p.from === today ? 'اليوم' : p.from === p.to ? shortDay(p.from) : `${shortDay(p.from)} لحد ${p.to === today ? 'اليوم' : shortDay(p.to)}`);
@@ -78,10 +78,11 @@ export const analysisScreen = (s) => {
   return `<h1>التحليل</h1>
   <div class="chips" role="group" aria-label="الفترة">${Object.entries(RANGE_NAMES).map(([id, name]) => chip('range', name, a.range === id, `data-range="${id}"`)).join('')}</div>
   ${smoking(a, s.today)}${cravings(a)}${helpers(a)}${reasons(a)}${savings(a, s.today)}
-  <section class="card"><h2>الشعلة والألغاز</h2><dl class="rows">
+  <section class="card"><h2>الشعلة واللعب</h2><dl class="rows">
     <div><dt>أيامك الناجحة</dt><dd>${a.answered ? `${num(a.success)} من ${num(a.answered)} سجلتها` : 'بعدك ما سجلت يوم'}</dd></div>
     <div><dt>أطول شعلة من بديت</dt><dd>${s.flame.longest ? days(s.flame.longest) : '0'}</dd></div>
     <div><dt>ألغاز حلّيتها</dt><dd>${a.puzzles ? puzzles(a.puzzles) : '0'}</dd></div>
+    <div><dt>أسئلة جاوبتها صح</dt><dd>${a.quiz.total ? `${num(a.quiz.right)} من ${num(a.quiz.total)}` : '0'}</dd></div>
     <div><dt>كل شراراتك</dt><dd>${sparks(s.game.sparks)}</dd></div></dl></section>
   <p class="soft small">محسوب من اللي سجلته على هذا الجهاز بس.</p>`;
 };

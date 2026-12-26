@@ -2,10 +2,11 @@ import { addDays, toDay } from './dates.js';
 import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary, withPassed } from './logic.js';
 import { clear, isValidState, load, save, upgrade } from './store.js';
 import { dayLabel, esc, parseNumber } from './format.js';
-import { URGE_STEPS, WALK_STEPS } from './content.js';
+import { HOBBIES, URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
-import { gameScreen, MOVES, newPlay } from './game.js';
-import { countSkipped, countSolved, earnedRewards, nextPuzzle } from './puzzles.js';
+import { gameScreen, MOVES, newPlay, quizScreen } from './game.js';
+import { countSkipped, countSolved, earnedRewards, nextPuzzle, shuffle } from './puzzles.js';
+import { countAnswer, nextQuestion } from './quiz.js';
 import { analyse } from './analysis.js';
 import { analysisScreen } from './analysis-screen.js';
 import * as screens from './screens.js';
@@ -23,7 +24,10 @@ const WALK_SECONDS = 300;
 let state = load();
 let shownDay = toDay();
 let moment = null; // { type, ... }: a full screen shown on top of the current page
-let craving = 'breathe'; // breathe | walk | game
+let craving = 'breathe'; // breathe | walk | play (the menu) | game | quiz | hobby
+let helper = 'breathe'; // the last thing really used against this craving, for the analysis
+let ask = null; // the question on screen
+let hobbies = []; // hobbies left to suggest, the first one is on screen
 let range = 'week'; // the period on the analysis page
 let play = null; // the puzzle on screen
 let cravingTimer;
@@ -92,6 +96,14 @@ function renderCraving() {
     root.innerHTML = gameScreen(play, state.game);
     return;
   }
+  const { game } = state;
+  if (craving === 'play') { root.innerHTML = screens.playMenu(game); return; }
+  if (craving === 'hobby') { root.innerHTML = screens.hobbyScreen(hobbies[0], game.worn); return; }
+  if (craving === 'quiz') {
+    if (!ask) newQuestion();
+    root.innerHTML = quizScreen(ask, game);
+    return;
+  }
   const walking = craving === 'walk';
   root.innerHTML = screens.cravingScreen(walking, state.game.worn);
   const [clock, lead, say] = ['clock', 'lead', 'say'].map((n) => root.querySelector(`[data-${n}]`));
@@ -154,7 +166,7 @@ function askCount(day) {
 }
 
 function smokedNow() {
-  state.cravings.push({ at: new Date().toISOString(), result: 'smoked', by: craving });
+  state.cravings.push({ at: new Date().toISOString(), result: 'smoked', by: helper });
   goHome();
   const s = view();
   if (s.phase === 'countdown') { // before the quit day there is no limit to break
@@ -212,8 +224,25 @@ function chooseIdea(type) {
   });
 }
 
+function endCraving() {
+  craving = 'breathe';
+  helper = 'breathe';
+}
+
+/** Saves a beaten craving and shows what it saved. */
+function passCraving(extra = {}) {
+  const before = view().savings.total;
+  state.cravings.push({ at: new Date().toISOString(), result: 'passed', by: helper, ...extra });
+  persist();
+  endCraving();
+  goHome();
+  showMoment({ type: 'passed', gained: view().savings.total - before, hobby: extra.hobby });
+}
+
 function showCraving(kind) {
   craving = kind;
+  // Opening the menu or looking at hobbies is not an activity yet.
+  if (!['play', 'hobby'].includes(kind)) helper = kind;
   render();
   window.scrollTo(0, 0);
 }
@@ -223,17 +252,28 @@ function newPuzzle() {
   persist();
 }
 
+function newQuestion() {
+  ask = { question: nextQuestion(state.game), picked: null, reward: null };
+  persist();
+}
+
+/** Runs something that can add sparks, and returns the outfit it unlocked, if any. */
+function withReward(earn) {
+  const { game } = state;
+  const before = earnedRewards(game.sparks).length;
+  earn();
+  const reward = earnedRewards(game.sparks)[before] ?? null;
+  if (reward) game.worn = [...game.worn, reward.id];
+  persist();
+  return reward;
+}
+
 function playMove(name, el) {
   // Redrawing replaces the buttons, so put keyboard focus back where it was.
   const selector = Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('');
   if (MOVES[name](play, el.dataset)) {
-    const { game } = state;
-    const before = earnedRewards(game.sparks).length;
     play.solved = true;
-    play.levelUp = countSolved(game, play.puzzle, play.hinted, toDay());
-    play.reward = earnedRewards(game.sparks)[before] ?? null;
-    if (play.reward) game.worn = [...game.worn, play.reward.id];
-    persist();
+    play.reward = withReward(() => { play.levelUp = countSolved(state.game, play.puzzle, play.hinted, toDay()); });
   }
   render();
   root.querySelector(selector)?.focus({ preventScroll: true });
@@ -287,14 +327,7 @@ const ACTIONS = {
     moment = { ...moment, reason: el.dataset.reason };
     render();
   },
-  urgePassed() {
-    const before = view().savings.total;
-    state.cravings.push({ at: new Date().toISOString(), result: 'passed', by: craving });
-    persist();
-    craving = 'breathe';
-    goHome();
-    showMoment({ type: 'passed', gained: view().savings.total - before });
-  },
+  urgePassed: () => passCraving(),
   urgeAgain() {
     // It was not over yet, so do not count it as passed.
     state.cravings.pop();
@@ -304,8 +337,35 @@ const ACTIONS = {
   },
   urgeBreathe: () => showCraving('breathe'),
   urgeWalk: () => showCraving('walk'),
-  urgePlay: () => showCraving('game'),
-  urgeSmoked() { smokedNow(); craving = 'breathe'; },
+  urgePlay: () => showCraving('play'),
+  urgePuzzle: () => showCraving('game'),
+  urgeQuiz: () => showCraving('quiz'),
+  urgeHobby() {
+    hobbies = shuffle(HOBBIES.map((_, i) => i));
+    showCraving('hobby');
+  },
+  hobbyNext() {
+    hobbies = [...hobbies.slice(1), hobbies[0]]; // comes back only after all the others
+    render();
+    root.querySelector('[data-act=hobbyNext]').focus({ preventScroll: true });
+  },
+  hobbyTry() {
+    helper = 'hobby';
+    passCraving({ hobby: hobbies[0] });
+  },
+  quizPick(el) {
+    const { question } = ask;
+    ask.picked = Number(el.dataset.value);
+    ask.reward = withReward(() => countAnswer(state.game, question.options[ask.picked] === question.answer, toDay()));
+    render();
+    root.querySelector('[data-act=quizNext]').focus({ preventScroll: true });
+  },
+  quizNext() {
+    newQuestion();
+    render();
+    window.scrollTo(0, 0);
+  },
+  urgeSmoked() { smokedNow(); endCraving(); },
   range(el) { range = el.dataset.range; render(); root.querySelector(`[data-range=${range}]`).focus({ preventScroll: true }); },
   point(el) {
     const plot = el.closest('.plot');
@@ -342,10 +402,17 @@ document.addEventListener('click', (event) => {
   if (MOVES[act]) playMove(act, el);
   else ACTIONS[act](el);
 });
+document.addEventListener('change', ({ target }) => {
+  if (target.dataset.change !== 'quizField') return;
+  state.game.quiz.field = target.value;
+  newQuestion();
+  render();
+  root.querySelector('select').focus({ preventScroll: true });
+});
 window.addEventListener('hashchange', () => {
   if (!state.plan) return;
   moment = null;
-  if (route() !== 'craving') craving = 'breathe';
+  if (route() !== 'craving') endCraving();
   render();
   window.scrollTo(0, 0);
 });

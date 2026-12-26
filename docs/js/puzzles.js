@@ -226,14 +226,16 @@ export function build(kind, level, rnd = Math.random) {
 }
 
 /** A short number that stands for a puzzle, the same for the same puzzle in any option order. */
-export function fingerprint({ options, answer, ...puzzle }) {
-  const text = JSON.stringify([puzzle, options ? options[answer] : answer]);
+export const fingerprint = ({ options, answer, ...puzzle }) =>
+  fingerprintText(JSON.stringify([puzzle, options ? options[answer] : answer]));
+
+export function fingerprintText(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return hash;
 }
 
-const REMEMBERED = 3000;
+export const REMEMBERED = 3000;
 
 /** Makes a puzzle this user has not seen, of a kind they did not just play, and remembers it. */
 export function nextPuzzle(game, rnd = Math.random) {
@@ -252,7 +254,10 @@ export function nextPuzzle(game, rnd = Math.random) {
 
 /* ---- Levels and rewards ---- */
 
-export const newGame = () => ({ sparks: 0, worn: [], level: 0, streak: 0, skips: 0, seen: [], recent: [], solves: {} });
+export const newGame = () => ({
+  sparks: 0, worn: [], level: 0, streak: 0, skips: 0, seen: [], recent: [], solves: {},
+  quiz: { field: 'all', seen: [], total: {}, right: {} },
+});
 
 /** Harder puzzles give more. Three in a row without a hint raise the level. Returns true if it rose. */
 export function countSolved(game, puzzle, hinted, day) {
@@ -275,7 +280,7 @@ export function countSkipped(game) {
   game.skips = 0;
 }
 
-/** Things the flame can wear. They depend on puzzles only, never on days or money. */
+/** Things the flame can wear. They depend on puzzles and questions only, never on days or money. */
 export const REWARDS = [
   { id: 'glasses', name: 'نظارة شمسية', at: 3 },
   { id: 'bow', name: 'فيونكة', at: 10 },

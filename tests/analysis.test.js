@@ -11,7 +11,7 @@ const plan = { path: 'gradual', startDate: D0, quitDate: day(84), cigsPerDay: 20
 const urge = (d, hour, result = 'passed', by = 'breathe') =>
   ({ at: new Date(`${d}T${String(hour).padStart(2, '0')}:30:00`).toISOString(), result, by });
 const run = (today, range, { logs = {}, cravings = [], slips = [], solves = {}, p = plan } = {}) =>
-  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, game: { solves } }, today, range);
+  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, game: { solves, quiz: { total: {}, right: {} } } }, today, range);
 const done = (cigs) => ({ cigs, done: true });
 
 test('the average uses confirmed days only, and an open day still shows', () => {
@@ -45,7 +45,7 @@ test('cravings are split by result, time of day and what the user was doing', ()
   assert.deepEqual(a.urges, { total: 4, passed: 3 });
   assert.deepEqual(a.times.map((t) => t.count), [1, 1, 0, 2]);
   assert.equal(a.helpers.total, 3); // older cravings do not say what helped
-  assert.deepEqual(a.helpers.rows.map((h) => [h.passed, h.count]), [[1, 1], [0, 1], [1, 1]]);
+  assert.deepEqual(a.helpers.rows.map((h) => [h.passed, h.count]), [[1, 1], [0, 1], [1, 1], [0, 0], [0, 0]]);
 });
 
 test('time of day has no gaps', () => {
