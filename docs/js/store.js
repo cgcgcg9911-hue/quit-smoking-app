@@ -1,9 +1,11 @@
 // The only file that touches device storage. The mobile app can swap it later.
+import { PLACES } from './challenges.js';
 import { FIELDS, newScore } from './quiz.js';
 import { KINDS, LEVELS, newGame, REWARDS } from './puzzles.js';
 
 const KEY = 'quit-smoking:v1';
-const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], tips: [], hobbies: [], game: newGame() });
+const newChallenges = () => ({ seen: [], done: [], place: 'all', open: null });
+const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], tips: [], hobbies: [], challenges: newChallenges(), game: newGame() });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -42,10 +44,17 @@ export function upgrade(state) {
     const [asked, of] = [whole(s.asked), whole(s.of)];
     return { ...newScore(), asked, right: whole(s.right, asked), of, won: whole(s.won, of) };
   };
+  const dare = isObject(state.challenges) ? state.challenges : {};
   return {
     ...state,
     tips: list(state.tips, Number.isInteger),
     hobbies: list(state.hobbies, Number.isInteger),
+    challenges: {
+      seen: list(dare.seen, Number.isInteger),
+      done: list(dare.done, (c) => isObject(c) && Number.isInteger(c.id) && !Number.isNaN(Date.parse(c.at))),
+      place: Object.hasOwn(PLACES, dare.place) ? dare.place : 'all',
+      open: Number.isInteger(dare.open) ? dare.open : null,
+    },
     game: {
       sparks: whole(old.sparks ?? old.solved), // "solved" was the first name of this number
       level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),

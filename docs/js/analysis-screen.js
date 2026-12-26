@@ -5,7 +5,7 @@ import { chip } from './screens.js';
 
 const RANGE_NAMES = { week: 'أسبوع', month: 'شهر', all: 'الكل' };
 const TIME_NAMES = { morning: 'الصبح', afternoon: 'الظهر والعصر', evening: 'المسا', night: 'بالليل' };
-const HELPER_NAMES = { breathe: 'التنفس', walk: 'المشي', game: 'الألغاز', quiz: 'المعلومات العامة', hobby: 'الهوايات' };
+const HELPER_NAMES = { breathe: 'التنفس', walk: 'المشي', game: 'الألغاز', quiz: 'المعلومات العامة', hobby: 'الهوايات', challenge: 'التحديات' };
 const oneDigit = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 
 const pointName = (p, today) => (p.from === today ? 'اليوم' : p.from === p.to ? shortDay(p.from) : `${shortDay(p.from)} لحد ${p.to === today ? 'اليوم' : shortDay(p.to)}`);
@@ -99,6 +99,7 @@ export const analysisScreen = (s) => {
   <section class="card"><h2>الشعلة واللعب</h2><dl class="rows">
     <div><dt>أيامك الناجحة</dt><dd>${a.answered ? `${num(a.success)} من ${num(a.answered)} سجلتها` : 'بعدك ما سجلت يوم'}</dd></div>
     <div><dt>أطول شعلة من بديت</dt><dd>${s.flame.longest ? days(s.flame.longest) : '0'}</dd></div>
+    <div><dt>تحديات خلّصتها</dt><dd>${num(a.challenges)}</dd></div>
     <div><dt>ألغاز حلّيتها</dt><dd>${a.puzzles ? puzzles(a.puzzles) : '0'}</dd></div>
     <div><dt>أسئلة جاوبتها صح</dt><dd>${a.quiz.total ? `${num(a.quiz.right)} من ${num(a.quiz.total)}` : '0'}</dd></div>
     <div><dt>كل شراراتك</dt><dd>${sparks(s.game.sparks)}</dd></div></dl></section>

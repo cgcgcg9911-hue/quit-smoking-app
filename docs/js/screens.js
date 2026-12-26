@@ -1,6 +1,7 @@
 import { cigs, dayLabel, days, daysWord, esc, goalName, minutes, money, num, sparks } from './format.js';
 import { AWAY_IDEAS, AWAY_MESSAGE, familyIdea, MEDICINES, MEET_IDEAS, SLIP_REASONS, sloganFor } from './content.js';
 import { badge, flame, icon } from './art.js';
+import { proofFor } from './challenges.js';
 import { HOBBIES } from './hobbies.js';
 import { priceOn } from './logic.js';
 import { earnedRewards, nextReward } from './puzzles.js';
@@ -202,13 +203,16 @@ export const playMenu = ({ sparks: total, worn }) => `<main class="full night">
       <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>آلاف الأسئلة بـ11 مجال</small></span></button></div></div>
   ${cravingFoot(['breathe', 'smoked'])}</main>`;
 
+export const hobbyTabs = (open) => `<div class="switch" role="group" aria-label="هواية أو تحدي">
+  <button data-act="urgeHobby" aria-pressed="${open === 'hobby'}">هواية</button><button data-act="urgeChallenge" aria-pressed="${open === 'challenge'}">تحدي</button></div>`;
+
 export function hobbyScreen(ids, chosen) {
   const option = (id) => {
     const { name, step, minutes: time, level } = HOBBIES[id];
     return `<li><button data-act="hobbyPick" data-value="${id}" aria-pressed="${id === chosen}">
       <span><b>${name}</b><small>${minutes(time)}${level === 2 ? '، أصعب شوية' : ''}</small></span>${id === chosen ? `<span class="step">${step}</span>` : ''}</button></li>`;
   };
-  return `<main class="full night"><div class="head">${closeButton}</div>
+  return `<main class="full night"><div class="head">${closeButton}${hobbyTabs('hobby')}<span></span></div>
   <div class="middle"><h1>اختار وحدة وابدي بيها هسه</h1>
     <ul class="hobbies">${ids.map(option).join('')}</ul>
     <div class="tiles"><button class="btn gold" data-act="hobbyTry">سأجربها</button>
@@ -228,10 +232,14 @@ const heldNote = (s, held) => (held ? `<p class="strong">ما ننزل هدفك 
 
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
-  passed: (s, { gained, hobby }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${hobby === undefined ? 'عدّيتها!' : `يلا ${HOBBIES[hobby].name}!`}</h1><p class="soft">${hobby === undefined ? 'هاي جكارة ما دخنتها.' : HOBBIES[hobby].step}</p>
+  passed: (s, { gained, hobby, challenges }) => {
+    const [title, text, last] = challenges ? ['كدرت!', proofFor(challenges), `هذا التحدي رقم ${num(challenges)} اللي تخلصه.`]
+      : [...(hobby === undefined ? ['عدّيتها!', 'هاي جكارة ما دخنتها.'] : [`يلا ${HOBBIES[hobby].name}!`, HOBBIES[hobby].step]), sloganFor(s.cravingsPassed)];
+    return `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${title}</h1><p class="soft">${text}</p>
     ${passedSavings(s, gained)}
-    <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
-    <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,
+    <p class="strong" style="margin-top:12px">${last}</p></div>
+    <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`;
+  },
 
   protected: (s, { day, held, reason }) => `<main class="full"><div class="middle" style="margin-block:0 28px">${flame('protected', 180)}
     <h1>شعلتك محمية على ${days(s.flame.current)}</h1>

@@ -10,8 +10,8 @@ const day = (n) => addDays(D0, n);
 const plan = { path: 'gradual', startDate: D0, quitDate: day(84), cigsPerDay: 20, packSize: 20, prices: [{ from: D0, price: 1000 }] };
 const urge = (d, hour, result = 'passed', by = 'breathe') =>
   ({ at: new Date(`${d}T${String(hour).padStart(2, '0')}:30:00`).toISOString(), result, by });
-const run = (today, range, { logs = {}, cravings = [], slips = [], solves = {}, p = plan } = {}) =>
-  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, game: { solves, quiz: { total: {}, right: {}, score: {} } } }, today, range);
+const run = (today, range, { logs = {}, cravings = [], slips = [], solves = {}, dares = [], p = plan } = {}) =>
+  analyse({ plan: p, logs: withPassed(logs, cravings), cravings, slips, challenges: { done: dares }, game: { solves, quiz: { total: {}, right: {}, score: {} } } }, today, range);
 const done = (cigs) => ({ cigs, done: true });
 
 test('the average uses confirmed days only, and an open day still shows', () => {
@@ -45,7 +45,7 @@ test('cravings are split by result, time of day and what the user was doing', ()
   assert.deepEqual(a.urges, { total: 4, passed: 3 });
   assert.deepEqual(a.times.map((t) => t.count), [1, 1, 0, 2]);
   assert.equal(a.helpers.total, 3); // older cravings do not say what helped
-  assert.deepEqual(a.helpers.rows.map((h) => [h.passed, h.count]), [[1, 1], [0, 1], [1, 1], [0, 0], [0, 0]]);
+  assert.deepEqual(a.helpers.rows.map((h) => [h.passed, h.count]), [[1, 1], [0, 1], [1, 1], [0, 0], [0, 0], [0, 0]]);
 });
 
 test('time of day has no gaps', () => {
@@ -66,6 +66,12 @@ test('slip reasons and puzzles follow the range', () => {
   assert.equal(run(day(20), 'week', data).puzzles, 2);
   assert.equal(run(day(20), 'all', data).puzzles, 7);
   assert.deepEqual(run(day(20), 'all', data).reasons.rows[0], { id: 'ضغط', count: 2 });
+});
+
+test('finished challenges follow the range', () => {
+  const dares = [D0, day(20), day(20)].map((d) => ({ id: 1, at: new Date(`${d}T12:00:00`).toISOString() }));
+  assert.equal(run(day(20), 'week', { dares }).challenges, 2);
+  assert.equal(run(day(20), 'all', { dares }).challenges, 3);
 });
 
 test('before the first day there is nothing to draw', () => {

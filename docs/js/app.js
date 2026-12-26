@@ -7,6 +7,9 @@ import { counter, handleCounter, startOnboarding } from './onboarding.js';
 import { gameScreen, MOVES, newPlay, quizLoading, quizScreen } from './game.js';
 import { countSkipped, countSolved, earnedRewards, nextPuzzle } from './puzzles.js';
 import { countAnswer, loadField, nextField, nextQuestion } from './quiz.js';
+import { challengeOf, countToward, loadChallenges, pickChallenge } from './challenges.js';
+import { challengeScreen, drillScreen } from './challenge-screen.js';
+import { newDrill, start, tap, tick } from './drills.js';
 import { explain } from './glossary.js';
 import { pickHobbies } from './hobbies.js';
 import { pickTip } from './tips.js';
@@ -28,12 +31,16 @@ const NEW_VISIT = 5 * 60 * 1000; // coming back after this long counts as openin
 let state = load();
 let shownDay = toDay();
 let moment = null; // { type, ... }: a full screen shown on top of the current page
-let craving = 'breathe'; // breathe | walk | play (the menu) | game | quiz | hobby
+let craving = 'breathe'; // breathe | walk | play (the menu) | game | quiz | hobby | challenge | drill
 let helper = 'breathe'; // the last thing really used against this craving, for the analysis
 let ask = null; // the question on screen
 let asking = null; // the question being fetched
 let hobbies = []; // the three hobbies on screen
 let hobby = null; // the chosen one of them
+let dare = null; // { challenge, accepted }: the challenge on screen
+let goal = null; // { got, need, ... }: what the accepted challenge counts inside the app
+let drill = null; // the memory, focus or attention exercise on screen
+let drillTimer;
 let range = 'week'; // the period on the analysis page
 let play = null; // the puzzle on screen
 let tip = ''; // what the flame says since the app was opened
@@ -117,14 +124,16 @@ function showMoment(next) {
 function renderCraving() {
   if (craving === 'game') {
     if (!play) newPuzzle();
-    root.innerHTML = gameScreen(play, state.game);
+    root.innerHTML = gameScreen(play, state.game, goal);
     return;
   }
   const { game } = state;
   if (craving === 'play') { root.innerHTML = screens.playMenu(game); return; }
   if (craving === 'hobby') { root.innerHTML = screens.hobbyScreen(hobbies, hobby); return; }
+  if (craving === 'challenge') { root.innerHTML = challengeScreen(dare, state.challenges.place); return; }
+  if (craving === 'drill') { root.innerHTML = drillScreen(drill, dare.challenge); return; }
   if (craving === 'quiz') {
-    root.innerHTML = ask ? quizScreen(ask, game) : quizLoading(game);
+    root.innerHTML = ask ? quizScreen(ask, game, goal) : quizLoading(game, goal);
     if (!ask && !asking) newQuestion();
     return;
   }
@@ -231,6 +240,7 @@ function importData() {
     if (!isValidState(data) || !data.plan) return toast('هذا الملف مو نسخة من التطبيق. اختار ملف نزلته من هنا.');
     openDialog('<h2>ترجّع هاي النسخة؟</h2><p>راح تاخذ مكان البيانات الموجودة هسه.</p>', 'رجّع النسخة', () => {
       state = upgrade(data);
+      dare = null;
       persist();
       render();
       toast('رجعت بياناتك.');
@@ -254,25 +264,38 @@ function chooseIdea(type) {
   });
 }
 
+/** Leaves the game an accepted challenge was counting. The challenge itself stays accepted. */
+function dropGoal() {
+  if (goal?.game === 'quiz') ask = null;
+  goal = null;
+  drill = null;
+  clearTimeout(drillTimer);
+}
+
 function endCraving() {
   craving = 'breathe';
   helper = 'breathe';
+  dropGoal();
 }
 
 /** Saves a beaten craving and shows what it saved. */
-function passCraving(extra = {}) {
+function passCraving(extra = {}, challenges = 0) {
   const before = view().savings.total;
   state.cravings.push({ at: new Date().toISOString(), result: 'passed', by: helper, ...extra });
   persist();
   endCraving();
   goHome();
-  showMoment({ type: 'passed', gained: view().savings.total - before, hobby: extra.hobby });
+  showMoment({ type: 'passed', gained: view().savings.total - before, hobby: extra.hobby, challenges });
 }
 
-function showCraving(kind) {
+function showCraving(kind, nextGoal = null) {
+  dropGoal();
+  goal = nextGoal;
+  if (goal?.game === 'drill') drill = newDrill(goal);
   craving = kind;
-  // Opening the menu or looking at hobbies is not an activity yet.
-  if (!['play', 'hobby'].includes(kind)) helper = kind;
+  // Opening a menu or looking at suggestions is not an activity yet.
+  if (goal) helper = 'challenge';
+  else if (!['play', 'hobby', 'challenge'].includes(kind)) helper = kind;
   render();
   window.scrollTo(0, 0);
 }
@@ -285,6 +308,22 @@ function suggestHobbies() {
   persist();
 }
 
+function suggestChallenge() {
+  const { challenges } = state;
+  const next = pickChallenge(challenges.seen, challenges.place);
+  Object.assign(challenges, { seen: next.seen, open: null });
+  dare = { challenge: next.challenge, accepted: false };
+  persist();
+}
+
+/** Draws the exercise, and draws it again each time it moves on by itself. */
+function runDrill(wait) {
+  render();
+  if (wait === undefined) return; // the running timer goes on
+  clearTimeout(drillTimer);
+  if (wait !== null) drillTimer = setTimeout(() => { if (drill) runDrill(tick(drill)); }, wait);
+}
+
 function newPuzzle() {
   play = newPlay(nextPuzzle(state.game));
   persist();
@@ -294,7 +333,7 @@ function newPuzzle() {
 async function newQuestion() {
   const { game } = state;
   const mine = asking = {};
-  let field = nextField(game);
+  let field = goal ? nextField({ quiz: { field: goal.field } }) : nextField(game);
   try {
     await loadField(field);
   } catch {
@@ -327,6 +366,7 @@ function playMove(name, el) {
   if (MOVES[name](play, el.dataset)) {
     play.solved = true;
     play.reward = withReward(() => { play.levelUp = countSolved(state.game, play.puzzle, play.hinted, toDay()); });
+    if (goal && !(goal.clean && play.hinted)) countToward(goal, true);
   }
   render();
   root.querySelector(selector)?.focus({ preventScroll: true });
@@ -378,6 +418,7 @@ const ACTIONS = {
   import: importData,
   reset: () => openDialog('<h2>تمسح كل شي؟</h2><p>تروح خطتك وأيامك وتوفيرك، وما ترجع إلا إذا نزلت نسخة.</p>', 'امسح كل شي', () => {
     state = clear();
+    dare = null;
     goHome();
     render();
   }),
@@ -416,6 +457,60 @@ const ACTIONS = {
     render();
     root.querySelector(`[data-act=hobbyPick][data-value="${hobby}"]`).focus({ preventScroll: true });
   },
+  async urgeChallenge() {
+    showCraving('challenge');
+    if (dare) return;
+    try {
+      await loadChallenges();
+    } catch {
+      toast('التحديات تحتاج إنترنت أول مرة. اختار هواية لهسه.');
+      if (craving === 'challenge') ACTIONS.urgeHobby();
+      return;
+    }
+    if (dare) return;
+    // One accepted earlier waits until it is done or changed.
+    const open = challengeOf(state.challenges.open);
+    if (open) dare = { challenge: open, accepted: true };
+    else suggestChallenge();
+    if (route() === 'craving' && craving === 'challenge' && !moment) render();
+  },
+  challengeNext() {
+    suggestChallenge();
+    render();
+    root.querySelector('[data-act=challengeNext]').focus({ preventScroll: true });
+  },
+  challengePlace(el) {
+    const { value } = el.dataset;
+    state.challenges.place = value;
+    suggestChallenge();
+    render();
+    root.querySelector(`[data-act=challengePlace][data-value=${value}]`).focus({ preventScroll: true });
+  },
+  challengeTake() {
+    const { id, check } = dare.challenge;
+    dare.accepted = true;
+    state.challenges.open = id;
+    persist();
+    if (!check) { render(); window.scrollTo(0, 0); return; }
+    if (check.game === 'quiz') { ask = null; asking = null; } // the question on screen may be of another field
+    if (check.game === 'puzzle') newPuzzle();
+    const screen = { quiz: 'quiz', puzzle: 'game', drill: 'drill' }[check.game];
+    showCraving(screen, { ...check, got: 0 });
+  },
+  challengeDone() {
+    const { challenges } = state;
+    challenges.done.push({ at: new Date().toISOString(), id: dare.challenge.id });
+    challenges.open = null;
+    dare = null;
+    helper = 'challenge';
+    passCraving({}, challenges.done.length);
+  },
+  drillStart: () => runDrill(start(drill)),
+  drillTap(el) {
+    const { value } = el.dataset;
+    runDrill(tap(drill, Number(value)));
+    root.querySelector(`[data-act=drillTap][data-value="${value}"]`)?.focus({ preventScroll: true });
+  },
   hobbyTry() {
     helper = 'hobby';
     passCraving({ hobby });
@@ -423,9 +518,11 @@ const ACTIONS = {
   quizPick(el) {
     const { question } = ask;
     ask.picked = Number(el.dataset.value);
-    ask.reward = withReward(() => countAnswer(state.game, question, question.options[ask.picked] === question.answer, toDay()));
+    const right = question.options[ask.picked] === question.answer;
+    ask.reward = withReward(() => countAnswer(state.game, question, right, toDay()));
+    if (goal) countToward(goal, right);
     render();
-    root.querySelector('[data-act=quizNext]').focus({ preventScroll: true });
+    root.querySelector('.foot .gold').focus({ preventScroll: true });
   },
   quizTerm(el) {
     const i = Number(el.dataset.value);
@@ -447,7 +544,10 @@ const ACTIONS = {
     plot.querySelector('.readout').textContent = el.dataset.text;
   },
   gameNext() {
-    if (!play.solved) countSkipped(state.game);
+    if (!play.solved) {
+      countSkipped(state.game);
+      if (goal) countToward(goal, false);
+    }
     newPuzzle();
     render();
     window.scrollTo(0, 0);

@@ -203,6 +203,18 @@ h3 { margin: 6px 0 0; font: 700 1.125rem/1.5 var(--display); }
 .hobbies b { font: 700 1.25rem/1.4 var(--display); }
 .hobbies small { font-size: .875rem; color: #C9DCE6; }
 .hobbies [aria-pressed=true] { background: #1B4A63; border-color: var(--flame-soft); }
+/* Challenges */
+.switch button { min-width: 5rem; font-size: 1rem; }
+.night .head > span:empty { width: 44px; }
+.places { width: 100%; margin-top: 14px; }
+.places button { flex: 1 1 auto; padding-inline: 4px; }
+.challenge { display: grid; gap: 10px; align-content: center; justify-items: center; width: 100%; min-height: 13rem; margin-block: 12px; padding: 20px; border-radius: var(--radius-card); background: #14384E; text-align: center; }
+.challenge h1 { font-size: 1.5rem; text-wrap: balance; }
+.challenge .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: .875rem; color: #C9DCE6; }
+.challenge .place { color: #8FD3F4; font-weight: 600; }
+.challenge .rare { color: var(--flame-soft); font-weight: 600; }
+.goal { color: var(--flame-soft); font: 700 1.25rem/1.4 var(--display); }
+
 @media (max-height: 740px) {
   .rings { width: min(100%, 28dvh); margin-block: 4px; }
   .night .say { min-height: 6.6rem; }
@@ -214,9 +226,9 @@ h3 { margin: 6px 0 0; font: 700 1.125rem/1.5 var(--display); }
 .game .ask-text { max-width: 21em; text-wrap: balance; }
 .game .note { min-height: 1.75em; color: var(--tint); font-weight: 500; }
 .btn.gold { background: var(--flame-soft); color: var(--ink); }
-.game .levels { display: flex; background: #1B4A63; border-radius: 14px; padding: 3px; }
-.levels button { border: 0; background: none; color: #fff; min-height: 44px; padding: 4px 12px; border-radius: 11px; font-size: .875rem; }
-.levels button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 600; }
+.game .levels, .switch, .places { display: flex; background: #1B4A63; border-radius: 14px; padding: 3px; }
+.levels button, .switch button, .places button { border: 0; background: none; color: #fff; min-height: 44px; padding: 4px 12px; border-radius: 11px; font-size: .875rem; }
+.levels button[aria-pressed=true], .switch button[aria-pressed=true], .places button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 600; }
 .game .clock { font-size: 1rem; }
 .answers button, .grid button { border: 0; color: #fff; background: #1B4A63; border-radius: 16px; display: grid; place-items: center; padding: 8px; }
 .answers button:disabled { opacity: .25; cursor: default; }

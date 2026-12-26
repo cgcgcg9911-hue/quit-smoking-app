@@ -125,20 +125,27 @@ function solvedView(play, game) {
     <h2>شلون الرغبة هسه؟</h2></div>`;
 }
 
-export function gameScreen(play, game) {
+/* ---- While a challenge is counting ---- */
+
+const goalHead = ({ got, need }) => `<div class="head">${closeButton}<p class="goal" role="status">التحدي: ${got} من ${need}</p><span></span></div>`;
+const reached = (goal) => goal && goal.got >= goal.need;
+const recordButton = '<button class="btn gold" data-act="challengeDone">سجّل التحدي</button>';
+const leave = (goal) => (goal ? '<button data-act="urgeChallenge">ارجع للتحديات</button>' : '<button data-act="urgePlay">غيّر اللعبة</button>');
+
+export function gameScreen(play, game, goal) {
   const { puzzle } = play;
   const view = VIEWS[puzzle.kind];
   const canHint = puzzle.options || puzzle.kind === 'memory' ? !play.hinted && (puzzle.kind !== 'memory' || play.hidden) : true;
   return `<main class="full night game" style="--tint:${puzzle.tint}">
-    <div class="head">${closeButton}
+    ${goal ? goalHead(goal) : `<div class="head">${closeButton}
       <div class="levels" role="group" aria-label="الصعوبة">${LEVELS.map((name, i) =>
         `<button data-act="gameLevel" data-value="${i}" aria-pressed="${i === game.level}">${name}</button>`).join('')}</div>
-      <span class="clock">${sparks(game.sparks)}</span></div>
+      <span class="clock">${sparks(game.sparks)}</span></div>`}
     ${play.solved ? solvedView(play, game) : `<div class="play"><h1>${view.title}</h1><p class="ask-text">${view.text(puzzle, play)}</p>
       ${view.draw(play)}
       <p class="note" role="status">${play.note}</p>
-      <div class="tools">${canHint ? '<button data-act="gameHint">تلميح</button>' : ''}<button data-act="gameNext">غيّر اللغز</button><button data-act="urgePlay">غيّر اللعبة</button></div></div>`}
-    ${cravingFoot(['breathe', 'smoked'], play.solved ? '<button class="btn gold" data-act="gameNext">لغز ثاني</button>' : '')}</main>`;
+      <div class="tools">${canHint ? '<button data-act="gameHint">تلميح</button>' : ''}<button data-act="gameNext">غيّر اللغز</button>${leave(goal)}</div></div>`}
+    ${cravingFoot(['breathe', 'smoked'], !play.solved ? '' : reached(goal) ? recordButton : '<button class="btn gold" data-act="gameNext">لغز ثاني</button>')}</main>`;
 }
 
 const fieldPicker = (game) => `<div class="head">${closeButton}
@@ -147,17 +154,18 @@ const fieldPicker = (game) => `<div class="head">${closeButton}
   <span class="clock">${sparks(game.sparks)}</span></div>`;
 
 /** Shown while the questions of a field are being fetched. */
-export const quizLoading = (game) => `<main class="full night game quiz">${fieldPicker(game)}
+export const quizLoading = (game, goal) => `<main class="full night game quiz">${goal ? goalHead(goal) : fieldPicker(game)}
   <div class="play"><p role="status">دا نجهز السؤال...</p></div>${cravingFoot(['breathe', 'smoked'])}</main>`;
+
+/** The asked English word in a sentence. The word is marked, and the sentence reads left to right. */
+const exampleOf = ({ word, en, ar }) => `<p class="example" lang="en" dir="ltr">${en.replace(new RegExp(`\\b${word}\\b`, 'i'), '<mark>$&</mark>')}</p><p>${ar}</p>`;
 
 /**
  * ask: { question, parts, term, picked, reward }. One try, then the right answer and why.
  * parts is the question cut around its hard words, and term is the one whose meaning is open.
+ * goal is the accepted challenge these questions count for, if any.
  */
-/** The asked English word in a sentence. The word is marked, and the sentence reads left to right. */
-const exampleOf = ({ word, en, ar }) => `<p class="example" lang="en" dir="ltr">${en.replace(new RegExp(`\\b${word}\\b`, 'i'), '<mark>$&</mark>')}</p><p>${ar}</p>`;
-
-export function quizScreen({ question, parts, term, picked, reward }, game) {
+export function quizScreen({ question, parts, term, picked, reward }, game, goal) {
   const done = picked !== null;
   const right = done && question.options[picked] === question.answer;
   const word = ({ text, meaning }, i) => (meaning
@@ -168,13 +176,13 @@ export function quizScreen({ question, parts, term, picked, reward }, game) {
     return `<li><button data-act="quizPick" data-value="${i}" class="${state}"${done ? ' disabled' : ''}><bdi>${text}</bdi>${mark}</button></li>`;
   };
   return `<main class="full night game quiz">
-    ${fieldPicker(game)}
+    ${goal ? goalHead(goal) : fieldPicker(game)}
     <div class="play"><p class="field-name">${FIELDS[question.field]}، ${points(question.points)}</p><h2>${parts.map(word).join('')}</h2>
       <ul>${question.options.map(option).join('')}</ul>
       <div class="meaning" role="status">${term === null ? '' : `<p><b>${parts[term].text}:</b> ${parts[term].meaning}</p>`}</div>
       <div class="why" role="status">${done ? `<b>${right ? `صح! ربحت ${points(question.points)} و${sparks(QUIZ_SPARKS)}.` : 'مو هاي، وماكو خسارة.'}${reward ? ` وشعلتك ربحت ${reward.name}!` : ''}</b>${question.example ? exampleOf(question.example) : `<p>${question.why}</p>`}` : ''}</div>
-      <div class="tools">${done ? '' : '<button data-act="quizNext">غيّر السؤال</button>'}<button data-act="urgePlay">غيّر اللعبة</button></div></div>
-    ${cravingFoot(['breathe', 'smoked'], done ? '<button class="btn gold" data-act="quizNext">سؤال ثاني</button>' : '')}</main>`;
+      <div class="tools">${done ? '' : '<button data-act="quizNext">غيّر السؤال</button>'}${leave(goal)}</div></div>
+    ${cravingFoot(['breathe', 'smoked'], !done ? '' : reached(goal) ? recordButton : '<button class="btn gold" data-act="quizNext">سؤال ثاني</button>')}</main>`;
 }
 
 const WRONG = 'مو هاي. جرب غيرها، ماكو خسارة.';

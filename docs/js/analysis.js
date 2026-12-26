@@ -6,7 +6,7 @@ import { knowledgeLevel } from './quiz.js';
 export const RANGES = { week: 7, month: 30, all: Infinity };
 // Below these counts the page says how many are left instead of drawing a conclusion.
 export const ENOUGH = { times: 10, helpers: 10, reasons: 3 };
-export const HELPERS = ['breathe', 'walk', 'game', 'quiz', 'hobby'];
+export const HELPERS = ['breathe', 'walk', 'game', 'quiz', 'hobby', 'challenge'];
 
 export const TIMES = ['morning', 'afternoon', 'evening', 'night'];
 export const timeOf = (hour) => (hour < 5 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening');
@@ -42,7 +42,7 @@ function pointsOf(plan, logs, from, today) {
 }
 
 /** logs must already hold the beaten cravings (withPassed). */
-export function analyse({ plan, logs, cravings, slips, game }, today, range) {
+export function analyse({ plan, logs, cravings, slips, challenges, game }, today, range) {
   const since = Number.isFinite(RANGES[range]) ? addDays(today, 1 - RANGES[range]) : '';
   const start = trackingStart(plan);
   const from = start > since ? start : since;
@@ -82,6 +82,7 @@ export function analyse({ plan, logs, cravings, slips, game }, today, range) {
         .sort((a, b) => b.count - a.count),
     },
     puzzles: count(game.solves),
+    challenges: challenges.done.filter((c) => inRange(toDay(new Date(c.at)))).length,
     quiz: { total: count(game.quiz.total), right: count(game.quiz.right) },
     knowledge: knowledgeLevel(game.quiz.score), // from every answer so far, whatever the period
   };
