@@ -102,14 +102,14 @@ export function withPassed(logs, cravings) {
 
 /**
  * Never negative: smoking more than usual saves 0 and takes nothing from the total.
- * Until the day is confirmed, each beaten craving saves one cigarette. Confirming the day
- * replaces that with the real count, so no cigarette is counted twice.
+ * Each beaten craving saves one cigarette, with no upper limit: smoking them could have meant
+ * another pack. A confirmed day takes the larger of the beaten cravings and the cigarettes below
+ * the usual amount, so no cigarette is counted twice and a saved amount never shrinks.
  */
 export function savedOn(plan, logs, day) {
   const log = logs[day];
   if (!log) return 0;
-  const notSmoked = Math.max(0, plan.cigsPerDay - log.cigs);
-  const fewer = log.done ? notSmoked : Math.min(log.passed ?? 0, notSmoked);
+  const fewer = Math.max(log.passed ?? 0, log.done ? plan.cigsPerDay - log.cigs : 0);
   return (fewer * priceOn(plan, day)) / plan.packSize;
 }
 

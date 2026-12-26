@@ -161,12 +161,12 @@ export const cravingScreen = (walking, worn) => `<main class="full night">
     <button class="btn plain" data-act="urgePlay">العب لعبة</button>
     <button class="btn plain" data-act="urgeSmoked">دخنت</button></div></div></main>`;
 
-/** Promises an amount only when it was really added to the savings. */
+/** Says so when the home total does not move, so the amount is never a false promise. */
 function passedSavings(s, gained) {
-  const pill = (label, amount) => `<p class="pill"><span>${label}</span><span class="figure">${money(amount)}</span></p>`;
-  if (gained > 0) return pill('وفّرت', gained);
-  if (s.phase === 'countdown') return '<p class="soft">التوفير ينحسب من يومك الأول.</p>';
-  return s.savings.today > 0 ? `${pill('وفّرت اليوم', s.savings.today)}<p class="soft">وهاي الجكارة محسوبة وياها.</p>` : '';
+  const note = gained > 0 ? '' : s.phase === 'countdown' ? 'المجموع يبدي ينحسب من يومك الأول.'
+    : `محسوبة ضمن توفير اليوم، ${money(s.savings.today)}.`;
+  return `<p class="pill"><span>وفّرت</span><span class="figure">${money(priceOn(s.plan, s.today) / s.plan.packSize)}</span></p>
+    ${note && `<p class="soft">${note}</p>`}`;
 }
 
 /** Full-screen moments that answer something the user just did. */

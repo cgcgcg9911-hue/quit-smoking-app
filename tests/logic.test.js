@@ -157,11 +157,15 @@ test('confirming the day does not count beaten cravings twice', () => {
   assert.equal(savingsWith(plan(), logs([0]), beaten(D0), D0).total, 1000);
 });
 
-test('beaten cravings never save more than the cigarettes not smoked', () => {
+test('beaten cravings have no upper limit, whatever was smoked', () => {
   const many = beaten(...Array(50).fill(D0));
-  assert.equal(savingsWith(plan(), {}, many, D0).today, 1000);
-  assert.equal(savingsWith(plan(), { [D0]: { cigs: 18, done: false } }, many, D0).today, 100);
-  assert.equal(savingsWith(plan(), { [D0]: { cigs: 25, done: false } }, many, D0).today, 0);
+  assert.equal(savingsWith(plan(), {}, many, D0).today, 2500);
+  assert.equal(savingsWith(plan(), { [D0]: { cigs: 25, done: false } }, many, D0).today, 2500);
+});
+
+test('confirming the day never lowers what beaten cravings saved', () => {
+  assert.equal(savingsWith(plan(), logs([18]), beaten(D0, D0, D0), D0).today, 150);
+  assert.equal(savingsWith(plan(), logs([25]), beaten(D0), D0).today, 50);
 });
 
 test('beaten cravings stay in the total the next day, and do not confirm the day', () => {
