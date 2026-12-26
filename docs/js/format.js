@@ -15,6 +15,7 @@ const counted = (n, one, two, few, many) => {
 };
 export const days = (n) => counted(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 export const cigs = (n) => counted(n, 'جكارة وحدة', 'جكارتين', 'جكاير', 'جكارة');
+export const sparks = (n) => (n === 0 ? '0 شرارة' : counted(n, 'شرارة وحدة', 'شرارتين', 'شرارات', 'شرارة'));
 export const daysWord = (n) => (n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : 'يوم');
 
 export function dayLabel(day) {

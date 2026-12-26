@@ -1,10 +1,10 @@
 // Newest version when online, last saved version when offline.
 const PREFIX = 'quit-smoking-';
-const CACHE = `${PREFIX}1`;
+const CACHE = `${PREFIX}2`;
 const FILES = [
   './', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/art.js', 'js/content.js', 'js/dates.js', 'js/format.js',
-  'js/logic.js', 'js/onboarding.js', 'js/screens.js', 'js/store.js',
+  'js/app.js', 'js/art.js', 'js/content.js', 'js/dates.js', 'js/format.js', 'js/game.js',
+  'js/logic.js', 'js/onboarding.js', 'js/puzzles.js', 'js/screens.js', 'js/store.js',
   'fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2', 'fonts/baloo-bhaijaan-2-latin-wght-normal.woff2',
   'fonts/vazirmatn-arabic-wght-normal.woff2', 'fonts/vazirmatn-latin-wght-normal.woff2',
   'img/flame-calm.svg', 'img/flame-happy.svg', 'img/flame-breathing.svg', 'img/flame-protected.svg', 'img/flame-low.svg',

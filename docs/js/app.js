@@ -1,9 +1,11 @@
 import { addDays, toDay } from './dates.js';
 import { dailyLimit, dayStatus, priceOn, savedOn, setPrice, summary } from './logic.js';
-import { clear, isValidState, load, save } from './store.js';
+import { clear, isValidState, load, save, upgrade } from './store.js';
 import { dayLabel, esc, parseNumber } from './format.js';
 import { URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
+import { gameScreen, MOVES, newPlay } from './game.js';
+import { earnedRewards } from './puzzles.js';
 import * as screens from './screens.js';
 
 const root = document.getElementById('app');
@@ -19,7 +21,8 @@ const WALK_SECONDS = 300;
 let state = load();
 let shownDay = toDay();
 let moment = null; // { type, ... }: a full screen shown on top of the current page
-let walking = false;
+let craving = 'breathe'; // breathe | walk | game
+let play = null; // the puzzle on screen
 let cravingTimer;
 let toastTimer;
 
@@ -32,7 +35,7 @@ function view() {
   return {
     ...s,
     counted: s.clean ?? s.flame,
-    plan: state.plan, today, hour: new Date().getHours(),
+    plan: state.plan, game: state.game, today, hour: new Date().getHours(),
     limitOn: (day) => dailyLimit(state.plan, day),
     savedOn: (day) => savedOn(state.plan, state.logs, day),
     cravingsPassed: state.cravings.filter((c) => c.result === 'passed').length,
@@ -79,7 +82,13 @@ function showMoment(next) {
 }
 
 function renderCraving() {
-  root.innerHTML = screens.cravingScreen(walking);
+  if (craving === 'game') {
+    play ??= newPlay(state.game.turn);
+    root.innerHTML = gameScreen(play, state.game);
+    return;
+  }
+  const walking = craving === 'walk';
+  root.innerHTML = screens.cravingScreen(walking, state.game.worn);
   const [clock, lead, say] = ['clock', 'lead', 'say'].map((n) => root.querySelector(`[data-${n}]`));
   const steps = walking ? WALK_STEPS : URGE_STEPS;
   const total = walking ? WALK_SECONDS : BREATHE_SECONDS;
@@ -174,7 +183,7 @@ function importData() {
     try { data = JSON.parse(await input.files[0].text()); } catch { /* reported just below */ }
     if (!isValidState(data) || !data.plan) return toast('هذا الملف مو نسخة من التطبيق. اختار ملف نزلته من هنا.');
     openDialog('<h2>ترجّع هاي النسخة؟</h2><p>راح تاخذ مكان البيانات الموجودة هسه.</p>', 'رجّع النسخة', () => {
-      state = data;
+      state = upgrade(data);
       persist();
       render();
       toast('رجعت بياناتك.');
@@ -196,6 +205,32 @@ function chooseIdea(type) {
     if (!(price > 0)) return 'اكتب السعر رقم أكبر من صفر.';
     setIdea({ type, name, price });
   });
+}
+
+function showCraving(kind) {
+  craving = kind;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function nextTurn() {
+  state.game.turn += 1;
+  persist();
+}
+
+function playMove(name, el) {
+  // Redrawing replaces the buttons, so put keyboard focus back where it was.
+  const selector = Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('');
+  if (MOVES[name](play, el.dataset)) {
+    const { game } = state;
+    game.solved += 1;
+    play.solved = true;
+    play.reward = earnedRewards(game.solved).find((r) => r.at === game.solved) ?? null;
+    if (play.reward) game.worn = [...game.worn, play.reward.id];
+    nextTurn();
+  }
+  render();
+  root.querySelector(selector)?.focus({ preventScroll: true });
 }
 
 const ACTIONS = {
@@ -249,7 +284,7 @@ const ACTIONS = {
   urgePassed() {
     state.cravings.push({ at: new Date().toISOString(), result: 'passed' });
     persist();
-    walking = false;
+    craving = 'breathe';
     goHome();
     showMoment({ type: 'passed' });
   },
@@ -260,20 +295,39 @@ const ACTIONS = {
     moment = null;
     location.hash = '#craving';
   },
-  urgeSwitch() { walking = !walking; render(); },
-  urgeSmoked() { walking = false; smokedNow(); },
+  urgeBreathe: () => showCraving('breathe'),
+  urgeWalk: () => showCraving('walk'),
+  urgePlay: () => showCraving('game'),
+  urgeSmoked() { craving = 'breathe'; smokedNow(); },
+  gameNext() {
+    // A skipped puzzle moves on too; a solved one already did.
+    if (!play.solved) nextTurn();
+    play = null;
+    render();
+    window.scrollTo(0, 0);
+  },
+  wear(el) {
+    const { game } = state;
+    const { id } = el.dataset;
+    game.worn = game.worn.includes(id) ? game.worn.filter((x) => x !== id) : [...game.worn, id];
+    persist();
+    render();
+  },
 };
 
 document.addEventListener('click', (event) => {
   handleCounter(event);
   if (event.target.closest('[data-close]')) return dialog.close();
   const el = event.target.closest('[data-act]');
-  if (el) ACTIONS[el.dataset.act](el);
+  if (!el) return;
+  const { act } = el.dataset;
+  if (MOVES[act]) playMove(act, el);
+  else ACTIONS[act](el);
 });
 window.addEventListener('hashchange', () => {
   if (!state.plan) return;
   moment = null;
-  if (route() !== 'craving') walking = false;
+  if (route() !== 'craving') craving = 'breathe';
   render();
   window.scrollTo(0, 0);
 });

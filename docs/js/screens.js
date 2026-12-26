@@ -1,7 +1,8 @@
-import { cigs, dayLabel, days, daysWord, esc, goalName, money, num } from './format.js';
+import { cigs, dayLabel, days, daysWord, esc, goalName, money, num, sparks } from './format.js';
 import { familyIdea, MEDICINES, SLIP_REASONS, sloganFor, tipFor } from './content.js';
 import { badge, flame, icon } from './art.js';
 import { priceOn } from './logic.js';
+import { earnedRewards, nextReward } from './puzzles.js';
 
 const TABS = [['home', 'الرئيسية', 'home'], ['savings', 'التوفير', 'wallet'], ['goals', 'الأهداف', 'target']];
 
@@ -28,12 +29,12 @@ function goalPath(current, goal) {
 
 function hero(s) {
   if (s.phase === 'countdown') {
-    return `<header class="hero">${flame('calm', 164, 0.75)}<div><h1 class="huge">${s.daysToQuit === 1 ? 'باجر' : days(s.daysToQuit)}</h1>
+    return `<header class="hero">${flame('calm', 164, 0.75, s.game.worn)}<div><h1 class="huge">${s.daysToQuit === 1 ? 'باجر' : days(s.daysToQuit)}</h1>
       <p class="soft">${s.daysToQuit === 1 ? 'يومك الأول' : 'وتبدي'}</p></div></header>`;
   }
   const n = s.counted.current;
   const mood = n === 0 ? 'low' : s.todayStatus === 'slip' ? 'protected' : 'calm';
-  return `<header class="hero">${flame(mood, 164, Math.min(1, 0.75 + n / 28))}
+  return `<header class="hero">${flame(mood, 164, Math.min(1, 0.75 + n / 28), s.game.worn)}
     <div><h1 class="huge${n === 1 ? ' words' : ''}">${n === 0 ? '0' : days(n)}</h1><p class="soft">${n === 0 ? `${daysWord(3)} ` : ''}${kindOf(s)}</p></div></header>
     ${s.goals.next ? `<div class="stack" style="gap:10px">${goalPath(n, s.goals.next)}
       <p class="centered strong">${s.goals.next === 1 ? 'هدفك الأول يوم واحد بس' : `باقي ${days(s.goals.remaining)} لهدف ${goalName(s.goals.next)}`}</p></div>`
@@ -108,6 +109,14 @@ export function savingsScreen(s) {
 const badgeList = (list, note = '') => `<ul class="badges">${list.map(({ goal, saved }) =>
   `<li>${badge(goal, 60)}<b class="figure">${goalName(goal)}${note}</b>${saved > 0 ? `<span class="money">وفّرت ${money(saved)}</span>` : ''}</li>`).join('')}</ul>`;
 
+function rewardsPanel({ solved, worn }) {
+  const earned = earnedRewards(solved);
+  const next = nextReward(solved);
+  return `<section class="stack"><h2>مكافآت الألغاز</h2>
+    <p class="soft">عندك ${sparks(solved)}.${next ? ` باقي ${sparks(next.at - solved)} على ${next.name}.` : ''}</p>
+    ${earned.length ? `<p>اختار شنو تلبس شعلتك:</p><div class="chips">${earned.map((r) => chip('wear', r.name, worn.includes(r.id), `data-id="${r.id}"`)).join('')}</div>` : ''}</section>`;
+}
+
 export function goalsScreen(s) {
   const { next, remaining } = s.goals;
   return `<h1>${next ? 'هدفك الجاي' : 'وصلت كل الأهداف'}</h1>
@@ -117,6 +126,7 @@ export function goalsScreen(s) {
   <section class="stack"><h2>أوسمتك</h2>
     ${s.badges.length ? badgeList(s.badges) : `<p class="soft">أول وسام بعد يوم واحد ${kindOf(s)}.</p>`}
     ${s.reducingBadges.length ? badgeList(s.reducingBadges, ' ضمن الحد') : ''}</section>
+  ${s.game.solved > 0 ? rewardsPanel(s.game) : ''}
   <div class="facts"><span>أطول شعلة: ${days(s.flame.longest)}</span><span>أيامك الناجحة: ${num(s.flame.successDays)}</span><span>رغبات عدّيتها: ${num(s.cravingsPassed)}</span></div>`;
 }
 
@@ -140,17 +150,20 @@ export const medicineScreen = () => `<h1>دليل العلاج المساعد</h
   <a class="small" href="https://www.cochrane.org/evidence/CD015226_how-effective-are-medications-and-e-cigarettes-quitting-smoking-and-what-works-best" target="_blank" rel="noopener">المصدر: مراجعة كوكرين للأدوية</a>
   <a class="btn white" href="#more">رجوع لخطتك</a>`;
 
-export const cravingScreen = (walking) => `<main class="full night">
+export const cravingScreen = (walking, worn) => `<main class="full night">
   <div class="head"><a class="icon-btn" href="#home" aria-label="إغلاق">${icon('close')}</a><span class="clock" data-clock></span></div>
-  <div class="rings ${walking ? 'still' : 'breathing'}">${flame(walking ? 'calm' : 'breathing', 150)}</div>
+  <div class="rings ${walking ? 'still' : 'breathing'}">${flame(walking ? 'calm' : 'breathing', 150, 1, worn)}</div>
   <div class="say"><h1 data-lead></h1><p data-say aria-live="polite"></p></div>
   <div class="foot"><button class="btn white" data-act="urgePassed">مرّت الرغبة</button>
-    <div class="links"><button class="btn plain" data-act="urgeSwitch">${walking ? 'أرجع للتنفس' : 'أتمشى شوية'}</button>
+    <div class="links">${walking
+    ? '<button class="btn plain" data-act="urgeBreathe">أرجع للتنفس</button>'
+    : '<button class="btn plain" data-act="urgeWalk">أتمشى شوية</button>'}
+    <button class="btn plain" data-act="urgePlay">العب لعبة</button>
     <button class="btn plain" data-act="urgeSmoked">دخنت</button></div></div></main>`;
 
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
-  passed: (s) => `<main class="full"><div class="middle">${flame('happy', 200)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
+  passed: (s) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>عدّيتها!</h1><p class="soft">هاي جكارة ما دخنتها.</p>
     <p class="pill"><span>وفّرت</span><span class="figure">${money(priceOn(s.plan, s.today) / s.plan.packSize)}</span></p>
     <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,

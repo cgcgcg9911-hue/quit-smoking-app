@@ -73,7 +73,10 @@ img, svg { display: block; }
 .page.has-urge { padding-bottom: calc(208px + env(safe-area-inset-bottom)); gap: 20px; }
 .settings-link { position: absolute; inset-block-start: max(12px, env(safe-area-inset-top)); inset-inline-end: 14px; color: var(--ink-soft); }
 .hero { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 180px; padding-top: 18px; }
-.hero img { width: 42%; max-width: 164px; transform-origin: 50% 95%; }
+.flame { position: relative; display: block; flex: none; max-width: 100%; transform-origin: 50% 95%; }
+.flame img { width: 100%; height: auto; }
+.flame svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hero .flame { max-width: 42%; }
 .path { display: flex; gap: clamp(4px, 1.7vw, 10px); justify-content: space-between; }
 .path.short { justify-content: center; }
 .path li { flex: 0 1 40px; min-width: 0; aspect-ratio: 1; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 500; color: var(--ink-soft); }
@@ -119,14 +122,43 @@ img, svg { display: block; }
 .night .head { justify-content: space-between; margin: 0; }
 .night .clock { color: var(--flame-soft); font: 700 1.25rem/1.4 var(--display); }
 .rings { width: min(100%, 342px, 42dvh); aspect-ratio: 1; margin: 12px auto; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle closest-side, #0B6E8F 0 58.5%, #0C5876 59% 78.5%, #0D415A 79%); }
-.rings img { width: 44%; }
+.rings .flame { width: 44% !important; }
 .rings.breathing { animation: breathe 4s ease-in-out infinite alternate; }
 .rings.still { transform: scale(.72); }
 @keyframes breathe { from { transform: scale(.67); } to { transform: scale(1); } }
 .night .say { text-align: center; min-height: 7.4rem; }
 .night .say p { color: #C9DCE6; }
-.night .links { display: grid; grid-template-columns: 1fr 1fr; }
+.night .links { display: flex; justify-content: space-between; }
+.night .links .btn { width: auto; padding-inline: 6px; font-size: clamp(1rem, 4.8vw, 1.25rem); }
+.night .links.two { justify-content: space-around; }
 .night .btn.plain { color: #fff; min-height: 48px; }
+
+/* Puzzle game */
+.game .play, .game .solved { margin-block: auto; padding-top: 12px; display: grid; gap: 14px; text-align: center; justify-items: center; }
+.game .play > div, .game .play > ol { width: 100%; }
+.game p { color: #C9DCE6; }
+.game .play > p:first-of-type:not(.note) { color: #fff; font-size: 1.125rem; font-weight: 500; }
+.game .note { min-height: 1.75em; color: var(--flame-soft); font-weight: 500; }
+.btn.gold { background: var(--flame-soft); color: var(--ink); }
+.game .play button:not(.btn) { border: 0; color: #fff; background: #1B4A63; border-radius: 16px; min-height: 52px; padding: 6px 10px; font-weight: 500; }
+.game .play button:not(.btn):disabled { opacity: .35; cursor: default; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.game .answers button { min-height: 60px !important; font-size: 1.125rem; }
+.row { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 6px; }
+.row li { flex: 1; max-width: 56px; padding: 10px 0; font: 700 1.25rem/1.4 var(--display); border-radius: 12px; background: #0D415A; }
+.row .blank { background: var(--flame-soft); color: var(--ink); }
+.slots { display: flex; justify-content: center; gap: 6px; }
+.game .slots button { flex: 1; max-width: 56px; min-height: 56px; padding: 0 !important; font: 700 1.5rem/1 var(--display) !important; }
+.game .slots:not(.tiles) button { background: var(--surface) !important; color: var(--ink) !important; }
+.game .slots:not(.tiles) button:disabled { background: none !important; box-shadow: inset 0 0 0 2px #4A7C96; opacity: 1 !important; }
+.game .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 288px; }
+.game .grid button { aspect-ratio: 1; display: grid; place-items: center; padding: 8px !important; }
+.game .grid button.lit { background: var(--flame-soft) !important; opacity: 1 !important; }
+.grid svg { width: 80%; fill: var(--flame-soft); }
+.tools { display: flex; justify-content: center; gap: 10px; }
+.game .tools button { background: none !important; min-height: 44px !important; text-decoration: underline; text-underline-offset: 6px; }
+.game .solved .track { width: 220px; background: #1B4A63; }
+.game .solved .track i { background: var(--flame-soft); }
 
 dialog { border: 0; border-radius: var(--radius-card); padding: 24px; width: min(420px, calc(100vw - 32px)); color: var(--ink); background: var(--bg); }
 dialog::backdrop { background: rgb(13 43 64 / .7); }
