@@ -3,7 +3,7 @@ import { FIELDS, newScore } from './quiz.js';
 import { KINDS, LEVELS, newGame, REWARDS } from './puzzles.js';
 
 const KEY = 'quit-smoking:v1';
-const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], tips: [], game: newGame() });
+const empty = () => ({ version: 1, plan: null, logs: {}, cravings: [], slips: [], tips: [], hobbies: [], game: newGame() });
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -45,6 +45,7 @@ export function upgrade(state) {
   return {
     ...state,
     tips: list(state.tips, Number.isInteger),
+    hobbies: list(state.hobbies, Number.isInteger),
     game: {
       sparks: whole(old.sparks ?? old.solved), // "solved" was the first name of this number
       level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),

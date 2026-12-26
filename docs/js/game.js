@@ -154,6 +154,9 @@ export const quizLoading = (game) => `<main class="full night game quiz">${field
  * ask: { question, parts, term, picked, reward }. One try, then the right answer and why.
  * parts is the question cut around its hard words, and term is the one whose meaning is open.
  */
+/** The asked English word in a sentence. The word is marked, and the sentence reads left to right. */
+const exampleOf = ({ word, en, ar }) => `<p class="example" lang="en" dir="ltr">${en.replace(new RegExp(`\\b${word}\\b`, 'i'), '<mark>$&</mark>')}</p><p>${ar}</p>`;
+
 export function quizScreen({ question, parts, term, picked, reward }, game) {
   const done = picked !== null;
   const right = done && question.options[picked] === question.answer;
@@ -169,7 +172,7 @@ export function quizScreen({ question, parts, term, picked, reward }, game) {
     <div class="play"><p class="field-name">${FIELDS[question.field]}، ${points(question.points)}</p><h2>${parts.map(word).join('')}</h2>
       <ul>${question.options.map(option).join('')}</ul>
       <div class="meaning" role="status">${term === null ? '' : `<p><b>${parts[term].text}:</b> ${parts[term].meaning}</p>`}</div>
-      <div class="why" role="status">${done ? `<b>${right ? `صح! ربحت ${points(question.points)} و${sparks(QUIZ_SPARKS)}.` : 'مو هاي، وماكو خسارة.'}${reward ? ` وشعلتك ربحت ${reward.name}!` : ''}</b><p>${question.why}</p>` : ''}</div>
+      <div class="why" role="status">${done ? `<b>${right ? `صح! ربحت ${points(question.points)} و${sparks(QUIZ_SPARKS)}.` : 'مو هاي، وماكو خسارة.'}${reward ? ` وشعلتك ربحت ${reward.name}!` : ''}</b>${question.example ? exampleOf(question.example) : `<p>${question.why}</p>`}` : ''}</div>
       <div class="tools">${done ? '' : '<button data-act="quizNext">غيّر السؤال</button>'}<button data-act="urgePlay">غيّر اللعبة</button></div></div>
     ${cravingFoot(['breathe', 'smoked'], done ? '<button class="btn gold" data-act="quizNext">سؤال ثاني</button>' : '')}</main>`;
 }

@@ -3,10 +3,11 @@
 import { days } from './format.js';
 import { fingerprintText, REMEMBERED, shuffle } from './puzzles.js';
 import { buildQuestion, listQuestions } from './tables.js';
+import { buildWord, listWords } from './words.js';
 
 export const FIELDS = {
   history: 'التاريخ', math: 'الرياضيات', science: 'العلوم', politics: 'السياسة', wars: 'الحروب',
-  sports: 'الرياضة', geography: 'الجغرافية', countries: 'دول العالم', medicine: 'الطب', chemistry: 'الكيمياء',
+  sports: 'الرياضة', geography: 'الجغرافية', countries: 'دول العالم', medicine: 'الطب', chemistry: 'الكيمياء', english: 'الإنكليزي',
 };
 export const QUIZ_SPARKS = 2;
 const POINTS = [10, 20, 30]; // for a level of 1, 2 or 3
@@ -18,14 +19,14 @@ const banks = {}; // field -> { id: question to build }
 /** Fills in the questions of a field. Safe to call again. Fails when offline and not saved yet. */
 export async function loadField(field) {
   if (field === 'math' || banks[field]) return;
-  const { ROWS, TABLES } = await import(`./questions/${field}.js`);
+  const { ROWS = [], TABLES = [], WORDS, NOT_TOGETHER } = await import(`./questions/${field}.js`);
   const written = ROWS.map(([text, answer, wrong, why]) => ({ id: text, table: { id: 'written' }, ready: { text, answer, wrong, why, level: 2 } }));
-  const list = [...written, ...TABLES.flatMap(listQuestions)];
+  const list = [...written, ...TABLES.flatMap(listQuestions), ...(WORDS ? listWords(WORDS, NOT_TOGETHER) : [])];
   banks[field] = new Map(list.map((q) => [fingerprintText(q.id), q]));
 }
 export const bankSize = (field) => banks[field].size;
 export const bankOf = (field) => [...banks[field].values()];
-export const build = (q, rnd = Math.random) => q.ready ?? buildQuestion(q, rnd);
+export const build = (q, rnd = Math.random) => q.ready ?? (q.word ? buildWord(q, rnd) : buildQuestion(q, rnd));
 
 /* ---- Maths ---- */
 

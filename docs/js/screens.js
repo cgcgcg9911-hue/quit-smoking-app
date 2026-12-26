@@ -1,6 +1,7 @@
-import { cigs, dayLabel, days, daysWord, esc, goalName, money, num, sparks } from './format.js';
-import { AWAY_IDEAS, AWAY_MESSAGE, familyIdea, HOBBIES, MEDICINES, MEET_IDEAS, SLIP_REASONS, sloganFor } from './content.js';
+import { cigs, dayLabel, days, daysWord, esc, goalName, minutes, money, num, sparks } from './format.js';
+import { AWAY_IDEAS, AWAY_MESSAGE, familyIdea, MEDICINES, MEET_IDEAS, SLIP_REASONS, sloganFor } from './content.js';
 import { badge, flame, icon } from './art.js';
+import { HOBBIES } from './hobbies.js';
 import { priceOn } from './logic.js';
 import { earnedRewards, nextReward } from './puzzles.js';
 
@@ -198,16 +199,20 @@ export const playMenu = ({ sparks: total, worn }) => `<main class="full night">
   <div class="middle">${flame('happy', 120, 1, worn)}<h1>شنو تحب تلعب؟</h1>
     <div class="choices">
       <button data-act="urgePuzzle">${icon('puzzle')}<span><b>ألغاز</b><small>أشكال وتفكير، وكل مرة لغز جديد</small></span></button>
-      <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>آلاف الأسئلة بعشر مجالات</small></span></button></div></div>
+      <button data-act="urgeQuiz">${icon('quiz')}<span><b>معلومات عامة</b><small>آلاف الأسئلة بـ11 مجال</small></span></button></div></div>
   ${cravingFoot(['breathe', 'smoked'])}</main>`;
 
-export function hobbyScreen(id, worn) {
-  const [name, start] = HOBBIES[id];
+export function hobbyScreen(ids, chosen) {
+  const option = (id) => {
+    const { name, step, minutes: time, level } = HOBBIES[id];
+    return `<li><button data-act="hobbyPick" data-value="${id}" aria-pressed="${id === chosen}">
+      <span><b>${name}</b><small>${minutes(time)}${level === 2 ? '، أصعب شوية' : ''}</small></span>${id === chosen ? `<span class="step">${step}</span>` : ''}</button></li>`;
+  };
   return `<main class="full night"><div class="head">${closeButton}</div>
-  <div class="middle">${flame('calm', 120, 1, worn)}<p class="soft">شنو رأيك تجرب</p>
-    <section class="hobby" aria-live="polite"><h1>${name}</h1><p>${start}</p></section>
+  <div class="middle"><h1>اختار وحدة وابدي بيها هسه</h1>
+    <ul class="hobbies">${ids.map(option).join('')}</ul>
     <div class="tiles"><button class="btn gold" data-act="hobbyTry">سأجربها</button>
-      <button class="btn tile" data-act="hobbyNext">غيرها</button></div></div>
+      <button class="btn tile" data-act="hobbyNext">غيرهن</button></div></div>
   ${cravingFoot(['breathe', 'smoked'])}</main>`;
 }
 
@@ -223,7 +228,7 @@ const heldNote = (s, held) => (held ? `<p class="strong">ما ننزل هدفك 
 
 /** Full-screen moments that answer something the user just did. */
 export const MOMENTS = {
-  passed: (s, { gained, hobby }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${hobby === undefined ? 'عدّيتها!' : `يلا ${HOBBIES[hobby][0]}!`}</h1><p class="soft">${hobby === undefined ? 'هاي جكارة ما دخنتها.' : HOBBIES[hobby][1]}</p>
+  passed: (s, { gained, hobby }) => `<main class="full"><div class="middle">${flame('happy', 200, 1, s.game.worn)}<h1>${hobby === undefined ? 'عدّيتها!' : `يلا ${HOBBIES[hobby].name}!`}</h1><p class="soft">${hobby === undefined ? 'هاي جكارة ما دخنتها.' : HOBBIES[hobby].step}</p>
     ${passedSavings(s, gained)}
     <p class="strong" style="margin-top:12px">${sloganFor(s.cravingsPassed)}</p></div>
     <div class="foot"><button class="btn" data-act="closeMoment">رجوع للرئيسية</button><button class="btn plain" data-act="urgeAgain">بعدها موجودة، نعيد</button></div></main>`,

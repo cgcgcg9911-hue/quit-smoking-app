@@ -142,6 +142,8 @@ img, svg { display: block; }
 .quiz li .other { color: #C9DCE6; background: #14384E; }
 .quiz .why { min-height: 3.5rem; display: grid; align-content: start; }
 .quiz .why p { color: #C9DCE6; }
+.quiz .why .example { margin-top: 6px; font-size: 1.125rem; color: #fff; }
+.quiz .example mark { background: none; color: #8FD3F4; font-weight: 700; }
 
 .quiz .term { display: inline; padding: 0 2px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline dotted #8FD3F4 2px; text-underline-offset: 7px; }
 .quiz .term[aria-expanded=true] { color: #8FD3F4; }
@@ -195,7 +197,12 @@ h3 { margin: 6px 0 0; font: 700 1.125rem/1.5 var(--display); }
 .choices .icon { flex: none; width: 32px; height: 32px; color: var(--flame-soft); }
 .choices b { display: block; font: 700 1.25rem/1.4 var(--display); }
 .choices small { display: block; font-size: .875rem; line-height: 1.6; color: #C9DCE6; }
-.hobby { width: 100%; min-height: 11.5rem; display: grid; align-content: center; gap: 6px; padding: 20px; border-radius: var(--radius-card); background: #14384E; margin-bottom: 8px; }
+.hobbies { display: grid; gap: 10px; width: 100%; margin-block: 12px; }
+.hobbies button { display: grid; gap: 6px; width: 100%; min-height: 60px; padding: 12px 18px; border: 2px solid transparent; border-radius: 18px; background: #14384E; color: #fff; text-align: start; }
+.hobbies button > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.hobbies b { font: 700 1.25rem/1.4 var(--display); }
+.hobbies small { font-size: .875rem; color: #C9DCE6; }
+.hobbies [aria-pressed=true] { background: #1B4A63; border-color: var(--flame-soft); }
 @media (max-height: 740px) {
   .rings { width: min(100%, 28dvh); margin-block: 4px; }
   .night .say { min-height: 6.6rem; }

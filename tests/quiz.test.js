@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOBBIES } from '../docs/js/content.js';
+import { HOBBIES, isQuick, pickHobbies } from '../docs/js/hobbies.js';
 import { newGame } from '../docs/js/puzzles.js';
 import {
   bankOf, bankSize, build, countAnswer, ENOUGH_ANSWERS, FIELDS, IQ_NAMES, knowledgeLevel, loadField, MATHS, nextField, nextQuestion,
@@ -144,7 +144,59 @@ test('damaged quiz data goes back to its start value', () => {
   assert.deepEqual(q.score, { wars: { asked: 5, right: 0, won: 20, of: 50 }, math: { asked: 0, right: 0, won: 0, of: 0 } });
 });
 
+test('an English question never shows two meanings that are close, and the word is in its sentence', async () => {
+  const { WORDS, NOT_TOGETHER } = await import('../docs/js/questions/english.js');
+  const rnd = seeded(21);
+  const lines = (text) => text.trim().split('\n');
+  for (const [kind, levels] of Object.entries(WORDS)) {
+    const all = levels.flatMap(lines).map((line) => line.split('|'));
+    const known = new Set(all.map(([word]) => word));
+    assert.equal(known.size, all.length);
+    for (const line of lines(NOT_TOGETHER[kind])) for (const word of line.split(' ')) assert.ok(known.has(word), `${kind} ${word}`);
+  }
+  for (const item of bankOf('english')) {
+    const kind = item.id.split(':')[0];
+    const groups = lines(NOT_TOGETHER[kind]).map((line) => line.split(' '));
+    for (let i = 0; i < 5; i++) {
+      const q = build(item, rnd);
+      const { word, en, ar } = q.example;
+      assert.equal(en.match(new RegExp(`\\b${word}\\b`, 'gi'))?.length, 1, en);
+      assert.match(ar, /[.؟!]$/);
+      const asked = [q.answer, ...q.wrong].map((m) => item.peers.filter((p) => p.meaning === m).map((p) => p.word));
+      for (const group of groups) assert.ok(asked.filter((words) => words.some((w) => group.includes(w))).length < 2, `${word}: ${asked}`);
+    }
+  }
+});
+
+test('English mixes easy and hard words', () => {
+  const rnd = seeded(4);
+  const game = newGame();
+  const count = [0, 0, 0];
+  for (let i = 0; i < 300; i++) count[nextQuestion(game, 'english', rnd).level - 1] += 1;
+  assert.ok(count.every((c) => c > 60), String(count));
+});
+
 test('hobbies are all different and each says how to start', () => {
-  assert.equal(new Set(HOBBIES.map((h) => h[0])).size, HOBBIES.length);
-  assert.ok(HOBBIES.every((h) => h[1].endsWith('.')));
+  assert.ok(HOBBIES.length >= 150);
+  assert.equal(new Set(HOBBIES.map((h) => h.name)).size, HOBBIES.length);
+  for (const h of HOBBIES) {
+    assert.ok(h.step.endsWith('.') && h.kind && [1, 2].includes(h.level) && h.minutes >= 2 && h.minutes <= 15, h.name);
+    assert.doesNotMatch(h.step, /چاي|شاي|قهوة|گهوة/);
+  }
+  assert.equal(HOBBIES[23].name, 'التصليح'); // saved cravings point at places in the list
+});
+
+test('each time brings three hobbies of different kinds, and none comes back for forty times', () => {
+  const rnd = seeded(8);
+  const shown = [];
+  let seen = [];
+  for (let i = 0; i < 40; i++) {
+    const next = pickHobbies(seen, rnd);
+    ({ hobbies: seen } = upgrade(JSON.parse(JSON.stringify({ hobbies: next.seen }))));
+    assert.equal(new Set(next.chosen.map((c) => HOBBIES[c].kind)).size, 3);
+    assert.ok(isQuick(HOBBIES[next.chosen[0]]));
+    shown.push(...next.chosen);
+  }
+  assert.equal(new Set(shown).size, 120);
+  for (let i = 0; i < 100; i++) ({ seen } = pickHobbies(seen, rnd)); // never runs out
 });

@@ -18,6 +18,7 @@ export const cigs = (n) => counted(n, 'جكارة وحدة', 'جكارتين', '
 export const sparks = (n) => (n === 0 ? '0 شرارة' : counted(n, 'شرارة وحدة', 'شرارتين', 'شرارات', 'شرارة'));
 export const points = (n) => counted(n, 'نقطة وحدة', 'نقطتين', 'نقاط', 'نقطة');
 export const questions = (n) => counted(n, 'سؤال واحد', 'سؤالين', 'أسئلة', 'سؤال');
+export const minutes = (n) => counted(n, 'دقيقة وحدة', 'دقيقتين', 'دقايق', 'دقيقة');
 export const urges = (n) => counted(n, 'رغبة وحدة', 'رغبتين', 'رغبات', 'رغبة');
 export const puzzles = (n) => counted(n, 'لغز واحد', 'لغزين', 'ألغاز', 'لغز');
 export const daysWord = (n) => (n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : 'يوم');

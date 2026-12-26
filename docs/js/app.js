@@ -2,12 +2,13 @@ import { addDays, toDay } from './dates.js';
 import { dailyLimit, dayStatus, holdSteps, priceOn, savedOn, setPrice, summary, withPassed } from './logic.js';
 import { clear, isValidState, load, save, upgrade } from './store.js';
 import { dayLabel, esc, parseNumber } from './format.js';
-import { AWAY_MESSAGE, HOBBIES, URGE_STEPS, WALK_STEPS } from './content.js';
+import { AWAY_MESSAGE, URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
 import { gameScreen, MOVES, newPlay, quizLoading, quizScreen } from './game.js';
-import { countSkipped, countSolved, earnedRewards, nextPuzzle, shuffle } from './puzzles.js';
+import { countSkipped, countSolved, earnedRewards, nextPuzzle } from './puzzles.js';
 import { countAnswer, loadField, nextField, nextQuestion } from './quiz.js';
 import { explain } from './glossary.js';
+import { pickHobbies } from './hobbies.js';
 import { pickTip } from './tips.js';
 import { analyse } from './analysis.js';
 import { analysisScreen } from './analysis-screen.js';
@@ -31,7 +32,8 @@ let craving = 'breathe'; // breathe | walk | play (the menu) | game | quiz | hob
 let helper = 'breathe'; // the last thing really used against this craving, for the analysis
 let ask = null; // the question on screen
 let asking = null; // the question being fetched
-let hobbies = []; // hobbies left to suggest, the first one is on screen
+let hobbies = []; // the three hobbies on screen
+let hobby = null; // the chosen one of them
 let range = 'week'; // the period on the analysis page
 let play = null; // the puzzle on screen
 let tip = ''; // what the flame says since the app was opened
@@ -120,7 +122,7 @@ function renderCraving() {
   }
   const { game } = state;
   if (craving === 'play') { root.innerHTML = screens.playMenu(game); return; }
-  if (craving === 'hobby') { root.innerHTML = screens.hobbyScreen(hobbies[0], game.worn); return; }
+  if (craving === 'hobby') { root.innerHTML = screens.hobbyScreen(hobbies, hobby); return; }
   if (craving === 'quiz') {
     root.innerHTML = ask ? quizScreen(ask, game) : quizLoading(game);
     if (!ask && !asking) newQuestion();
@@ -275,6 +277,14 @@ function showCraving(kind) {
   window.scrollTo(0, 0);
 }
 
+function suggestHobbies() {
+  const next = pickHobbies(state.hobbies);
+  hobbies = next.chosen;
+  [hobby] = hobbies;
+  state.hobbies = next.seen;
+  persist();
+}
+
 function newPuzzle() {
   play = newPlay(nextPuzzle(state.game));
   persist();
@@ -393,17 +403,22 @@ const ACTIONS = {
   urgePuzzle: () => showCraving('game'),
   urgeQuiz: () => showCraving('quiz'),
   urgeHobby() {
-    hobbies = shuffle(HOBBIES.map((_, i) => i));
+    suggestHobbies();
     showCraving('hobby');
   },
   hobbyNext() {
-    hobbies = [...hobbies.slice(1), hobbies[0]]; // comes back only after all the others
+    suggestHobbies();
     render();
     root.querySelector('[data-act=hobbyNext]').focus({ preventScroll: true });
   },
+  hobbyPick(el) {
+    hobby = Number(el.dataset.value);
+    render();
+    root.querySelector(`[data-act=hobbyPick][data-value="${hobby}"]`).focus({ preventScroll: true });
+  },
   hobbyTry() {
     helper = 'hobby';
-    passCraving({ hobby: hobbies[0] });
+    passCraving({ hobby });
   },
   quizPick(el) {
     const { question } = ask;
