@@ -16,12 +16,16 @@ const counted = (n, one, two, few, many) => {
 export const days = (n) => counted(n, 'يوم واحد', 'يومين', 'أيام', 'يوم');
 export const cigs = (n) => counted(n, 'جكارة وحدة', 'جكارتين', 'جكاير', 'جكارة');
 export const sparks = (n) => (n === 0 ? '0 شرارة' : counted(n, 'شرارة وحدة', 'شرارتين', 'شرارات', 'شرارة'));
+export const urges = (n) => counted(n, 'رغبة وحدة', 'رغبتين', 'رغبات', 'رغبة');
+export const puzzles = (n) => counted(n, 'لغز واحد', 'لغزين', 'ألغاز', 'لغز');
 export const daysWord = (n) => (n % 100 >= 3 && n % 100 <= 10 ? 'أيام' : 'يوم');
 
 export function dayLabel(day) {
   const [y, m, d] = day.split('-').map(Number);
   return `${DAY_NAMES[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]}`;
 }
+
+export const shortDay = (day) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 
 /** Reads a number typed with Arabic, Persian or Latin digits. Returns NaN if it is not one. */
 export function parseNumber(text) {

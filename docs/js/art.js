@@ -1,5 +1,6 @@
 const PATHS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   home: '<path d="M4 10.5L12 4l8 6.5V20H4zM9.5 20v-6h5v6"/>',
   wallet: '<path d="M18 8V5H5.5a1.5 1.5 0 000 3H20v11H5.5A1.5 1.5 0 014 17.5V6.5M20 11.5h-4a2 2 0 000 4h4"/>',

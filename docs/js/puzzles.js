@@ -252,10 +252,11 @@ export function nextPuzzle(game, rnd = Math.random) {
 
 /* ---- Levels and rewards ---- */
 
-export const newGame = () => ({ sparks: 0, worn: [], level: 0, streak: 0, skips: 0, seen: [], recent: [] });
+export const newGame = () => ({ sparks: 0, worn: [], level: 0, streak: 0, skips: 0, seen: [], recent: [], solves: {} });
 
 /** Harder puzzles give more. Three in a row without a hint raise the level. Returns true if it rose. */
-export function countSolved(game, puzzle, hinted) {
+export function countSolved(game, puzzle, hinted, day) {
+  game.solves[day] = (game.solves[day] ?? 0) + 1;
   game.sparks += puzzle.level + 1;
   game.skips = 0;
   game.streak = hinted ? 0 : game.streak + 1;

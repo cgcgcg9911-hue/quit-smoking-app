@@ -21,6 +21,7 @@
 | `docs/js/content.js` | الرسائل اليومية والشعارات وأفكار المبلغ ودليل العلاج |
 | `docs/js/puzzles.js` و`game.js` | مولّد الألغاز ومستوياتها ومكافآتها، وشاشة اللعبة |
 | `docs/js/logic.js` | قواعد التوفير والشعلة والتجميد والأهداف |
+| `docs/js/analysis.js` و`analysis-screen.js` | حساب التحليلات، وشاشة التحليل |
 | `docs/js/store.js` | الحفظ على الجهاز |
 | `docs/js/onboarding.js` و`screens.js` و`app.js` | أسئلة البداية، والشاشات، والأزرار |
 

@@ -6,6 +6,8 @@ import { URGE_STEPS, WALK_STEPS } from './content.js';
 import { counter, handleCounter, startOnboarding } from './onboarding.js';
 import { gameScreen, MOVES, newPlay } from './game.js';
 import { countSkipped, countSolved, earnedRewards, nextPuzzle } from './puzzles.js';
+import { analyse } from './analysis.js';
+import { analysisScreen } from './analysis-screen.js';
 import * as screens from './screens.js';
 
 const root = document.getElementById('app');
@@ -13,7 +15,7 @@ const dialog = document.getElementById('dialog');
 const toastBox = document.getElementById('toast');
 const PAGES = {
   home: screens.homeScreen, savings: screens.savingsScreen, goals: screens.goalsScreen,
-  more: screens.moreScreen, medicine: screens.medicineScreen,
+  analysis: analysisScreen, more: screens.moreScreen, medicine: screens.medicineScreen,
 };
 const BREATHE_SECONDS = 60;
 const WALK_SECONDS = 300;
@@ -22,6 +24,7 @@ let state = load();
 let shownDay = toDay();
 let moment = null; // { type, ... }: a full screen shown on top of the current page
 let craving = 'breathe'; // breathe | walk | game
+let range = 'week'; // the period on the analysis page
 let play = null; // the puzzle on screen
 let cravingTimer;
 let toastTimer;
@@ -39,6 +42,7 @@ function view() {
     plan: state.plan, game: state.game, today, hour: new Date().getHours(),
     limitOn: (day) => dailyLimit(state.plan, day),
     savedOn: (day) => savedOn(state.plan, logs, day),
+    get analysis() { return analyse({ ...state, logs }, today, range); },
     cravingsPassed: state.cravings.filter((c) => c.result === 'passed').length,
   };
 }
@@ -150,7 +154,7 @@ function askCount(day) {
 }
 
 function smokedNow() {
-  state.cravings.push({ at: new Date().toISOString(), result: 'smoked' });
+  state.cravings.push({ at: new Date().toISOString(), result: 'smoked', by: craving });
   goHome();
   const s = view();
   if (s.phase === 'countdown') { // before the quit day there is no limit to break
@@ -226,7 +230,7 @@ function playMove(name, el) {
     const { game } = state;
     const before = earnedRewards(game.sparks).length;
     play.solved = true;
-    play.levelUp = countSolved(game, play.puzzle, play.hinted);
+    play.levelUp = countSolved(game, play.puzzle, play.hinted, toDay());
     play.reward = earnedRewards(game.sparks)[before] ?? null;
     if (play.reward) game.worn = [...game.worn, play.reward.id];
     persist();
@@ -285,7 +289,7 @@ const ACTIONS = {
   },
   urgePassed() {
     const before = view().savings.total;
-    state.cravings.push({ at: new Date().toISOString(), result: 'passed' });
+    state.cravings.push({ at: new Date().toISOString(), result: 'passed', by: craving });
     persist();
     craving = 'breathe';
     goHome();
@@ -301,7 +305,14 @@ const ACTIONS = {
   urgeBreathe: () => showCraving('breathe'),
   urgeWalk: () => showCraving('walk'),
   urgePlay: () => showCraving('game'),
-  urgeSmoked() { craving = 'breathe'; smokedNow(); },
+  urgeSmoked() { smokedNow(); craving = 'breathe'; },
+  range(el) { range = el.dataset.range; render(); root.querySelector(`[data-range=${range}]`).focus({ preventScroll: true }); },
+  point(el) {
+    const plot = el.closest('.plot');
+    plot.querySelector('.on')?.classList.remove('on');
+    el.classList.add('on');
+    plot.querySelector('.readout').textContent = el.dataset.text;
+  },
   gameNext() {
     if (!play.solved) countSkipped(state.game);
     newPuzzle();

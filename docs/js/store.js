@@ -38,6 +38,7 @@ export function upgrade(state) {
       level: whole(old.level, LEVELS.length - 1), streak: whole(old.streak), skips: whole(old.skips),
       worn: list(old.worn, (id) => REWARDS.some((r) => r.id === id)),
       seen: list(old.seen, Number.isInteger), recent: list(old.recent, (k) => KINDS.includes(k)),
+      solves: Object.fromEntries(Object.entries(isObject(old.solves) ? old.solves : {}).filter(([day, n]) => isDay(day) && whole(n))),
     },
   };
 }

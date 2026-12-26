@@ -4,14 +4,14 @@ import { badge, flame, icon } from './art.js';
 import { priceOn } from './logic.js';
 import { earnedRewards, nextReward } from './puzzles.js';
 
-const TABS = [['home', 'الرئيسية', 'home'], ['savings', 'التوفير', 'wallet'], ['goals', 'الأهداف', 'target']];
+const TABS = [['home', 'الرئيسية', 'home'], ['savings', 'التوفير', 'wallet'], ['analysis', 'التحليل', 'chart'], ['goals', 'الأهداف', 'target']];
 
 export const dock = (page) => `<div class="dock">
   ${page === 'home' ? `<a class="urge" href="#craving">${icon('wind')}أحتاج سيجارة الآن</a>` : ''}
   <nav aria-label="الأقسام">${TABS.map(([id, label, name]) =>
     `<a href="#${id}"${id === page ? ' aria-current="page"' : ''}><span>${icon(name)}</span>${label}</a>`).join('')}</nav></div>`;
 
-const chip = (act, label, on, data = '') => `<button class="chip" data-act="${act}" ${data} aria-pressed="${on}">${label}</button>`;
+export const chip = (act, label, on, data = '') => `<button class="chip" data-act="${act}" ${data} aria-pressed="${on}">${label}</button>`;
 const dayCost = (s) => (s.plan.cigsPerDay * priceOn(s.plan, s.today)) / s.plan.packSize;
 const kindOf = (s) => (s.phase === 'reducing' ? 'ضمن حدك' : 'بدون تدخين');
 
