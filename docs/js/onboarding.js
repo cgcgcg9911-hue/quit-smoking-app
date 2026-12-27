@@ -1,7 +1,7 @@
 import { addDays } from './dates.js';
 import { cigs, dayLabel, esc, money, num, parseNumber } from './format.js';
 import { flame, icon } from './art.js';
-import { dailyLimit, GRADUAL_DAYS } from './logic.js';
+import { dailyLimit, newSteps, STEPS_DAYS } from './logic.js';
 
 export const counter = (name, value, unit, step, min) => `
   <div class="counter" data-counter data-step="${step}" data-min="${min}">
@@ -70,7 +70,7 @@ const STEPS = [
     title: 'شلون تحب تترك؟',
     html: (d) => `<p class="soft">الدراسات لكت الطريقتين متقاربات. اختار اللي تناسبك.</p>
       ${option('path', 'abrupt', 'أوقف مرة وحدة', 'تختار يوم، ومن يبدي ما تدخن بيه ولا جكارة.', d.path === 'abrupt')}
-      ${option('path', 'gradual', 'أقلل بالتدريج', 'حدك اليومي ينزل للنص، بعدين للربع، وينتهي بيوم ترك.', d.path === 'gradual')}`,
+      ${option('path', 'gradual', 'أقلل بالتدريج', 'هدفك اليومي ينزل للنص خلال أسبوعين، وبعدين درجة كل أسبوعين لحد يوم الترك.', d.path === 'gradual')}`,
     read: (data) => ({ path: data.get('path') }),
   },
   {
@@ -78,12 +78,12 @@ const STEPS = [
     button: 'ثبّت يومي',
     html(d, today) {
       if (d.path === 'gradual') {
-        const plan = { path: 'gradual', startDate: today, quitDate: addDays(today, GRADUAL_DAYS), cigsPerDay: Math.max(1, perDay(d)) };
+        const plan = { path: 'gradual', startDate: today, cigsPerDay: Math.max(1, perDay(d)), ...newSteps(today) };
         const row = (label, n) => `<div><dt>${label}</dt><dd>${cigs(dailyLimit(plan, addDays(today, n)))}</dd></div>`;
-        return `<p class="soft">تبدي من اليوم. هذا أكثر شي تدخنه باليوم بكل مرحلة:</p>
-          <dl class="card rows" style="gap:0">${row('الأسبوع الأول', 0)}${row('الأسبوع الرابع', 21)}${row('الأسبوع الثامن', 49)}
+        return `<p class="soft">تدخن هسه ${cigs(plan.cigsPerDay)} باليوم تقريباً. هذا أكثر شي تدخنه باليوم:</p>
+          <dl class="card rows" style="gap:0">${row('اليوم', 0)}${row('بعد أسبوع', 7)}${row('بعد أسبوعين', 13)}${row('الأسبوع 3 و4', 14)}${row('الأسبوع 5 و6', 28)}${row('الأسبوع 7 و8', 42)}
           <div><dt>يوم الترك</dt><dd>${dayLabel(plan.quitDate)}</dd></div></dl>
-          <p class="soft">إذا صرت جاهز قبلها، تكدر تقدم يوم الترك.</p>`;
+          <p class="soft">إذا عبرت هدفك يومين ورا بعض، نعيدلك نفس الهدف وما ننزله. وإذا صرت جاهز قبلها، تكدر تقدم يوم الترك.</p>`;
       }
       const at = (n, title) => option('quitDate', addDays(today, n), title, dayLabel(addDays(today, n)), n === 1);
       return `<p class="soft">هدفك الأول يوم واحد بس.</p>
@@ -92,7 +92,7 @@ const STEPS = [
         <label class="field" data-other hidden>اليوم<input type="date" name="otherDate" min="${today}" max="${addDays(today, 90)}" value="${today}"></label>`;
     },
     read(data, d, today) {
-      if (d.path === 'gradual') return { quitDate: addDays(today, GRADUAL_DAYS) };
+      if (d.path === 'gradual') return { quitDate: addDays(today, STEPS_DAYS) };
       if (data.get('quitDate') !== 'other') return { quitDate: data.get('quitDate') };
       const day = data.get('otherDate');
       return day >= today && day <= addDays(today, 90) ? { quitDate: day } : { error: 'اختار يوم من اليوم لحد 90 يوم.' };
@@ -146,7 +146,7 @@ export function startOnboarding(root, today, onDone) {
     if (step < STEPS.length) return show();
     root.onsubmit = root.onclick = root.oninput = null;
     onDone({
-      path: draft.path, startDate: today, quitDate: draft.quitDate,
+      path: draft.path, startDate: today, quitDate: draft.quitDate, ...(draft.path === 'gradual' && newSteps(today)),
       cigsPerDay: Math.max(1, perDay(draft)), packSize: draft.packSize,
       prices: [{ from: today, price: draft.price }], idea: { type: 'donate' },
     });

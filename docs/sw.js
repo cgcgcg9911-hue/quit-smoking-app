@@ -1,10 +1,11 @@
 // Newest version when online, last saved version when offline.
 const PREFIX = 'quit-smoking-';
-const CACHE = `${PREFIX}1`;
+const CACHE = `${PREFIX}7`;
 const FILES = [
   './', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css',
-  'js/app.js', 'js/art.js', 'js/content.js', 'js/dates.js', 'js/format.js',
-  'js/logic.js', 'js/onboarding.js', 'js/screens.js', 'js/store.js',
+  'js/analysis.js', 'js/analysis-screen.js', 'js/app.js', 'js/art.js', 'js/challenge-screen.js', 'js/challenges.js', 'js/challenges-list.js', 'js/content.js', 'js/dates.js', 'js/drills.js', 'js/format.js', 'js/game.js', 'js/glossary.js', 'js/hobbies.js',
+  'js/logic.js', 'js/onboarding.js', 'js/puzzles.js', 'js/quiz.js', 'js/screens.js', 'js/store.js', 'js/tables.js', 'js/tips.js', 'js/words.js',
+  'js/questions/chemistry.js', 'js/questions/countries.js', 'js/questions/english.js', 'js/questions/geography.js', 'js/questions/history.js', 'js/questions/medicine.js', 'js/questions/politics.js', 'js/questions/science.js', 'js/questions/sports.js', 'js/questions/wars.js',
   'fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2', 'fonts/baloo-bhaijaan-2-latin-wght-normal.woff2',
   'fonts/vazirmatn-arabic-wght-normal.woff2', 'fonts/vazirmatn-latin-wght-normal.woff2',
   'img/flame-calm.svg', 'img/flame-happy.svg', 'img/flame-breathing.svg', 'img/flame-protected.svg', 'img/flame-low.svg',
